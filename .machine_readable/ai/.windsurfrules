@@ -24,8 +24,8 @@
 # Rust: transmute (unless FFI with // SAFETY: comment)
 
 # BANNED LANGUAGES
-# TypeScript -> ReScript
-# Node.js / yarn -> Bun (Deno, pnpm, npm as fallbacks)
+# TypeScript -> AffineScript
+# Node.js / yarn -> Bun (fallbacks: Deno, then pnpm)
 # Go -> Rust
 # Python -> Julia or Rust
 
