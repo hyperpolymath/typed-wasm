@@ -40,6 +40,8 @@ modules = TypedWasm.ABI.Region
         , TypedWasm.ABI.Occupancy
         , TypedWasm.ABI.Echo
         , TypedWasm.ABI.Tropical
+        -- PENDING echo-types #393/#394: V1–V4 ported from EchoLossVariance.agda @ 7193d33
+        , TypedWasm.ABI.EchoLossVariance
         , TypedWasm.ABI.Epistemic
         , TypedWasm.ABI.Layout
         , TypedWasm.ABI.PackedLayout

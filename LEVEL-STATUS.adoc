@@ -454,6 +454,23 @@ RETRACTION R-2026-05-18 + experimental R0–R4). Added `+EchoR+` +
 `+echoToResidue+` (mirrors `+echo-types+` `+EchoResidue.agda+`; an
 attestation = a retained residue). Categorical base remains the settled
 fiber/slice structure.
+PENDING (2026-12-15): caveat 2 now points at `+EchoLossVariance.idr+`.
+
+|EchoLossVariance.idr |0 |0 |0 |*PENDING echo-types #393/#394* (not on
+upstream main). V1–V4 of `+echo-types+` `+EchoLossVariance.agda+` @
+`+7193d33+` re-proved over the kernel Loss grade: the retained-residue
+modality `+D+` and its functor laws; the graded monad (`+eta+`, `+mu+`,
+both unit laws and associativity transported along `+lossSeqUnitL+` /
+`+lossSeqUnitR+` / `+lossSeqAssoc+`, naturality, `+degrade+`
+functorial and compatible with `+mu+`, packaged as
+`+lossGradedMonad+`); the V3 refutations (`+noRecoveryOrdered+`,
+`+noAllGradeCounit+`, `+noEraseRetraction+`) and the boundary comonad
+(`+epsilon+`, `+delta+`, counit, coassociativity, `+deltaDegrade+`); V4
+recovery on the finite fragment. Agda `+r ≤L s+` is kernel
+`+LeG s r+` (named `+Forgets r s+`). Addition: `+residueEta+` /
+`+residueJoin+` check that `+Tropical.ResidueMeasure+` accumulates at
+the grade `+mu+` produces. PROVEN in Idris2; correspondence ASSUMED;
+upstream not rechecked by the kernel gate (no echo-types pin there).
 
 |ResourceAlgebra.idr + ResourceAlgebra/{Nat,Loss,MaxPlus,HWM,MinMax,Separation}.idr |0 |0 |0 |In package (PWL-01, 2026-10-14). The *grade
 kernel*: `+ResourceAlgebra+` / `+IsOrdered+` / `+IsDioid+` /
@@ -505,8 +522,10 @@ mirrored from cross_compat row 1), and four discrimination proofs
 differential escape hatch cannot smuggle a bad module past the verifier.
 *T5a (2026-12-15, proposal 0008):* the Rust verifier does not decide this
 spec's predicate (intent tokens here, per-parameter path counts in Rust),
-and its L10 walk accepts a `+Linear+` read skipped by `+br+` or `+return+`,
-or repeated in a `+loop+`. The Creusot/Pearlite and Verus plan is OPEN.
+and its L10 walk accepted a `+Linear+` read skipped by `+br+` or `+return+`,
+or repeated in a `+loop+`. Phase 0 (typed-wasm#302) closed that hole: the walk
+now follows branches, returns and loop back-edges (TESTED, not PROVEN). The
+Creusot/Pearlite and Verus plan is OPEN.
 |===
 
 === Post-codegen verifier (Rust)

@@ -27,6 +27,14 @@
 --      echo-types RETRACTION R-2026-05-18 (read EchoGraded as a loss-graded
 --      REINDEXING modality, thin-poset action) and the echo-additive R0-R4
 --      adjunction-discriminator line (F_r |- U_r, "monad-is-the-home").
+--      PENDING UPDATE (2026-12-15): echo-types EchoLossVariance.agda V1-V4
+--      @ 7193d33 (on echo-types #393/#394, NOT yet merged) settles it: a
+--      graded MONAD over (Loss, lossSeq, Finite 0) with forget-direction
+--      subeffecting; recovery-direction comonads and all-grade counits are
+--      refuted for any carrier with total erasure; a bare graded comonad
+--      exists as a boundary, so "no graded comonad" is false.  Mirrored in
+--      TypedWasm.ABI.EchoLossVariance (correspondence ASSUMED).  This caveat
+--      stays until that upstream pin is on echo-types main.
 --
 -- One-line (sayable to a mathematician without overclaiming): an echo type is a
 -- tropically-graded modality of structured information loss — an instance of
@@ -58,6 +66,8 @@
 -- WHAT IT DEFERS: the graded modality D_r itself and its (co)monad /
 --   adjunction laws are live research in echo-types/experimental and are NOT
 --   reproduced here (deferring per caveat 2; do not bake in a variance).
+--   PENDING: D_r and its V1-V4 laws are ported in
+--   TypedWasm.ABI.EchoLossVariance from an unmerged upstream pin (caveat 2).
 --
 -- Why typed-wasm wants this:
 --   * Every level's witness type is already an echo type over its index

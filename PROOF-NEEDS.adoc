@@ -12,11 +12,17 @@ ____
   link:docs/proposals/0008-t5a-verifier-refinement-plan.adoc[proposal 0008]
   plans the verifier↔spec link with Creusot (Pearlite contracts) and Verus
   (PROOF-POLICY §1.2). Every obligation (O1–O7) is OPEN.
-* *L10 soundness hole found while planning:* the Rust verifier accepts valid
-  modules whose `Linear` parameter is never read (the read is skipped by
-  `br` or follows `return`) or is read on every iteration of a `loop`. Its
-  path walk splits only at `if`/`else` and ignores branches, returns and loop
-  repetition. Phase 0 of the plan fixes this before any proof.
+* *L10 soundness hole found while planning, closed by phase 0 (typed-wasm#302):*
+  the Rust verifier accepted valid modules whose `Linear` parameter is never
+  read (the read is skipped by `br` or follows `return`) or is read on every
+  iteration of a `loop`, because its path walk split only at `if`/`else`.
+  The walk now sends paths along `br`, `br_if`, `br_table` and `return` to
+  their targets, ends a path at `unreachable`, and gives no upper bound to
+  a use that a loop back-edge can repeat. Control flow it does not model
+  (exceptions, `try`, typed-reference branches, stack switching) gives
+  `(0, unbounded)`, which no `Linear` or `ExclBorrow` parameter passes.
+  This is TESTED by unit tests, not PROVEN: the proof is O1 of the plan,
+  still OPEN.
 * *Spec mismatch:* `VerifierSpec.idr` states token uniqueness over
   ownership intents; the verifier checks per-parameter kinds by per-path
   counts. Its `verifierIsSound` relates two Idris2 predicates and says
@@ -62,6 +68,12 @@ summary no longer describes the tree.
   `tests/reject/*.idr` refused at its `invalid` declaration with its
   expected message, the transcription table, negative controls) and
   `tests/proof/regression.mjs --strict`.
+* *Echo variance (2026-12-15, PENDING):* `+EchoLossVariance.idr+` ports
+  echo-types V1–V4 (`+EchoLossVariance.agda+` @ 7193d33, on echo-types
+  #393/#394, not yet merged): the echo grade is a graded monad over Loss;
+  recovery-direction comonads are refuted; a bare comonad remains as a
+  boundary. PROVEN in Idris2, correspondence ASSUMED. Re-pin to the
+  upstream merge commit before this lands.
 * *Open, as recorded:* the L13 binding is not linked to `memory.grow`;
   the T4 layout lemma and the T5a/T5b verifier tie-backs are as the
   2026-06-16 banner left them (not rechecked in this pass).
