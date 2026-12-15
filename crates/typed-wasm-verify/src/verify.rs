@@ -275,11 +275,12 @@ impl Walk {
         });
     }
 
-    fn on_else(&mut self) {
-        let top = self
-            .stack
-            .last_mut()
-            .expect("frame stack underflow at Else");
+    /// `else` switches the innermost `if` to its else-arm. An `else` with no
+    /// open `if` is malformed nesting: `false`, never a panic.
+    fn on_else(&mut self) -> bool {
+        let Some(top) = self.stack.last_mut() else {
+            return false;
+        };
         match &mut top.kind {
             FrameKind::If {
                 entry,
@@ -289,8 +290,9 @@ impl Walk {
                 *then_end = self.cur.take();
                 self.cur = entry.clone();
                 *else_seen = true;
+                true
             }
-            _ => unreachable!("Else without matching If"),
+            _ => false,
         }
     }
 
@@ -328,8 +330,12 @@ impl Walk {
         }
     }
 
-    fn on_end(&mut self) {
-        let f = self.stack.pop().expect("frame stack underflow at End");
+    /// `end` closes the innermost frame. An `end` with no open frame is
+    /// malformed nesting: `false`, never a panic.
+    fn on_end(&mut self) -> bool {
+        let Some(f) = self.stack.pop() else {
+            return false;
+        };
         let after = self.close(f);
         if self.stack.is_empty() {
             // The function body's own End.
@@ -337,6 +343,7 @@ impl Walk {
         } else {
             self.cur = after;
         }
+        true
     }
 
     /// A branch to the frame `depth` levels up. `false` when no frame is
@@ -374,8 +381,16 @@ impl Walk {
             Operator::Block { .. } => self.open(FrameKind::Block),
             Operator::Loop { .. } => self.open_loop(),
             Operator::If { .. } => self.open_if(),
-            Operator::Else => self.on_else(),
-            Operator::End => self.on_end(),
+            Operator::Else => {
+                if !self.on_else() {
+                    return Ok(Step::NotModelled);
+                }
+            }
+            Operator::End => {
+                if !self.on_end() {
+                    return Ok(Step::NotModelled);
+                }
+            }
             Operator::Br { relative_depth } => {
                 if !self.branch_to(*relative_depth) {
                     return Ok(Step::NotModelled);
