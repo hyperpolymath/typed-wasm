@@ -210,7 +210,7 @@ front-end checks L15-A, L15-B and L15-C (per call site, top-level
 module); 007 lowering DONE (task #9). Isolated-module bodies and
 cross-module calls are not checked (proposal 0004).*
 
-|16 |Agent choreography |Choreography.idr + KCut.idr + ChoreographyBinding.idr |(future) |12 parser/Checker
+|16 |Agent choreography |Choreography.idr + KCut.idr + KCutAsync.idr + KCutAsyncQueue.idr + ChoreographyBinding.idr |(future) |12 parser/Checker
 tests |*v1.5 — composition proof over L13+L14+L15 live; surface checker
 enforces L16-A (role targets exist), L16-B (message endpoints declared),
 L16-C (payload primitive/declared region ref), L16-D (exact
@@ -218,7 +218,7 @@ L16-C (payload primitive/declared region ref), L16-D (exact
 the kernel — `+GradedChoreography g+` for any `+ResourceAlgebra g+`, with
 the K-CUT-LOSS obligation `+L16KCutLoss+` discharged by `+l16KCutLoss+` =
 `+KCut.kcutLoss+`, a port and re-proof of choreographic-types
-`+KCut.kcut-loss+` @ `+edb784a+` (K-1/K-2/K-3/K-5, and K-6 at Loss,
+`+KCut.kcut-loss+` @ `+f1ac4ad+` (K-1/K-2/K-3/K-5, and K-6 at Loss,
 MaxPlus, HWM: PROVEN in Idris2; correspondence ASSUMED; K-7 TESTED by
 `+tests/reject/{UnprojectableChoice,InconsistentCut}.idr+`; K-4 not
 re-checked here). Fragment: finite, binary choice, plain merge,
@@ -229,7 +229,18 @@ PROVEN for a protocol that `+Realises+` the choreography
 `+PartiesDeclared+`, and L13–L15 hold along every run
 (`+realisedSoundness+`); `+tests/reject/MisroutedMessage.idr+` refuses a
 step routed against its declared message. No checker emits `+Realises+`;
-payloads are not related to grades; asynchrony OPEN upstream.*
+payloads are not related to grades. Asynchrony: choreographic-types
+Y-1..Y-3 and Y-9..Y-13 @
+`+f1ac4ad+` are ported — `+KCutAsync.akcutLoss+` (K-CUT-LOSS at
+asynchronous cuts, the sender paying at send and the receiver at receipt),
+and in `+KCutAsyncQueue+` FIFO on every channel, `+sent = received ++
+queue+`, empty queues are synchronous, and of three ways to charge an
+interaction in flight only the one in use (sender only) satisfies Y-2 (PROVEN in Idris2; correspondence ASSUMED); Y-14 TESTED by
+`+tests/reject/{FifoOvertake,ReceiveWithoutSend}.idr+`; Y-4..Y-8 need
+epistemic-types and are not ported. An asynchronous cut is a prefix of the
+global type, so two independent interactions cannot be cut out of order
+(Y-13: only prefix cuts are covered). Binding asynchronous runs to the
+choreography's traces is OPEN.*
 |===
 
 *[sfap]* = "`so far as possible`" — proofs are machine-checked in Idris2
@@ -352,7 +363,21 @@ parametric in the grade kernel: graded `+Global+` / `+Local+` types,
 `+Cut+` / `+LCut+`, projection with plain merge, `+Consistent+`;
 `+projCut+`, `+gradeProj+`, `+cutProjectable+`, `+kcutLoss+`, the three
 instance discharges and the worked broker protocol (computed readings
-TESTED). Port of choreographic-types @ `+edb784a+`.
+TESTED). Port of choreographic-types @ `+f1ac4ad+`.
+
+|KCutAsync.idr |0 |0 |0 |In package (2026-12-15). Asynchronous cuts
+(`+ACut+`: each interaction delivered or in flight), `+Causal+`,
+`+AConsistent+`, `+gradeAtA+`; Y-1 conservativity (`+embed+` /
+`+complete+`), Y-2 `+akcutLoss+` and its three instance discharges, Y-3
+`+flightInvisible+`. Port of choreographic-types `+Async.agda+` @
+`+f1ac4ad+`.
+
+|KCutAsyncQueue.idr |0 |0 |0 |In package (2026-12-15). Runs, channel logs
+and queues as data; Y-9 `+fifo+`, Y-10 `+channelSplit+`, Y-11
+`+settledNoQueue+` / `+noQueueSettled+` / `+noQueueView+` /
+`+noQueueGrade+`, Y-12 `+chargeInUse+` / `+atSendBreaks+` /
+`+atReceiptBreaks+`, Y-13 `+notACut+` / `+swappedWorld+`. Port of
+choreographic-types `+AsyncQueue.agda+` @ `+f1ac4ad+`.
 
 |Proofs.idr |0 |0 |0 |In package. Attestation API hardened A7
 (2026-04-18): every L1-L10 attestation now requires a witness from its
@@ -444,6 +469,23 @@ RETRACTION R-2026-05-18 + experimental R0–R4). Added `+EchoR+` +
 `+echoToResidue+` (mirrors `+echo-types+` `+EchoResidue.agda+`; an
 attestation = a retained residue). Categorical base remains the settled
 fiber/slice structure.
+PENDING (2026-12-15): caveat 2 now points at `+EchoLossVariance.idr+`.
+
+|EchoLossVariance.idr |0 |0 |0 |*PENDING echo-types #393/#394* (not on
+upstream main). V1–V4 of `+echo-types+` `+EchoLossVariance.agda+` @
+`+7193d33+` re-proved over the kernel Loss grade: the retained-residue
+modality `+D+` and its functor laws; the graded monad (`+eta+`, `+mu+`,
+both unit laws and associativity transported along `+lossSeqUnitL+` /
+`+lossSeqUnitR+` / `+lossSeqAssoc+`, naturality, `+degrade+`
+functorial and compatible with `+mu+`, packaged as
+`+lossGradedMonad+`); the V3 refutations (`+noRecoveryOrdered+`,
+`+noAllGradeCounit+`, `+noEraseRetraction+`) and the boundary comonad
+(`+epsilon+`, `+delta+`, counit, coassociativity, `+deltaDegrade+`); V4
+recovery on the finite fragment. Agda `+r ≤L s+` is kernel
+`+LeG s r+` (named `+Forgets r s+`). Addition: `+residueEta+` /
+`+residueJoin+` check that `+Tropical.ResidueMeasure+` accumulates at
+the grade `+mu+` produces. PROVEN in Idris2; correspondence ASSUMED;
+upstream not rechecked by the kernel gate (no echo-types pin there).
 
 |ResourceAlgebra.idr + ResourceAlgebra/{Nat,Loss,MaxPlus,HWM,MinMax,Separation}.idr |0 |0 |0 |In package (PWL-01, 2026-10-14). The *grade
 kernel*: `+ResourceAlgebra+` / `+IsOrdered+` / `+IsDioid+` /
@@ -495,8 +537,10 @@ mirrored from cross_compat row 1), and four discrimination proofs
 differential escape hatch cannot smuggle a bad module past the verifier.
 *T5a (2026-12-15, proposal 0008):* the Rust verifier does not decide this
 spec's predicate (intent tokens here, per-parameter path counts in Rust),
-and its L10 walk accepts a `+Linear+` read skipped by `+br+` or `+return+`,
-or repeated in a `+loop+`. The Creusot/Pearlite and Verus plan is OPEN.
+and its L10 walk accepted a `+Linear+` read skipped by `+br+` or `+return+`,
+or repeated in a `+loop+`. Phase 0 (typed-wasm#302) closed that hole: the walk
+now follows branches, returns and loop back-edges (TESTED, not PROVEN). The
+Creusot/Pearlite and Verus plan is OPEN.
 |===
 
 === Post-codegen verifier (Rust)

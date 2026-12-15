@@ -29,6 +29,69 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   grades; asynchrony is OPEN upstream; KCut.idr's correspondence to
   choreographic-types stays ASSUMED.
 
+==== Asynchronous K-CUT-LOSS and queues ported; choreographic-types re-pinned to f1ac4ad (2026-12-15)
+
+* `scripts/fetch-siblings.sh` pins choreographic-types at `f1ac4ad` (was
+  `edb784a`). The synchronous slice `KCut.idr` ports changed upstream only
+  in its OPTIONS line and ledger comments; the headers that cite the pin
+  move with it.
+* New `src/abi/TypedWasm/ABI/KCutAsync.idr`, a port and re-proof of
+  choreographic-types `Async.agda`: asynchronous cuts, where each
+  interaction is delivered or in flight; K-CUT-LOSS at causal cuts
+  consistent for p (`akcutLoss`, Y-2) and its Loss, MaxPlus and HWM
+  instances; synchronous cuts are the cuts with nothing in flight (Y-1);
+  delivering an interaction changes only its receiver's local cut (Y-3).
+* New `src/abi/TypedWasm/ABI/KCutAsyncQueue.idr`, a port and re-proof of
+  `AsyncQueue.agda`: channel logs and queues as data; FIFO (Y-9);
+  `sent = received ++ queue` (Y-10); a cut is settled exactly when every
+  queue is empty, and there Y-2 is K-1 at the completion (Y-11); charging
+  an interaction in flight to everyone at send, or to nobody until
+  receipt, breaks Y-2 for any grade other than the unit (Y-12); and the
+  limit of the model: a cut is a prefix of the global type, so two
+  independent interactions cannot be cut out of order (Y-13).
+* New rejects `tests/reject/FifoOvertake.idr` and
+  `ReceiveWithoutSend.idr` mirror upstream Y-14.
+  `tools/check-kernel-proofs.sh` also checks upstream `Async.agda`,
+  `AsyncQueue.agda` and both Y-14 rejects at the pin.
+* PROVEN in Idris2; correspondence to the Agda statements ASSUMED
+  (port-and-reprove). Y-4 to Y-8 need epistemic-types and are not ported.
+  Binding asynchronous runs to the choreography's traces is OPEN.
+* Four helpers in `KCut.idr` and `quietAt` in `KCutAsync.idr` are now
+  `public export` so the next module can use them; no statement changed.
+==== L10 verifier follows branches, returns and loop back-edges (2026-12-15)
+
+* Soundness fix (proposal 0008, T5a phase 0). The intra-function L7/L10
+  walk (`count_op_range` in `crates/typed-wasm-verify/src/verify.rs`) split
+  paths only at `if`/`else`. It accepted valid modules whose `Linear`
+  parameter is never read (the read skipped by `br`, `br_if` or
+  `br_table`, or after `return` or `unreachable`), or is read on every
+  iteration of a `loop` that branches back.
+* The walk now sends paths along `br`, `br_if`, `br_table`, `return`
+  (and `return_call*`) to their targets and joins them at each label end.
+  `unreachable` ends a path. A use that a loop back-edge can repeat
+  makes the maximum unbounded; a back-edge reached with no use since
+  loop entry adds nothing, so a read after the back-edge still counts once.
+  Exceptions, `try`, typed-reference branches and stack switching are not
+  modelled and give `(0, unbounded)`, which no `Linear` or `ExclBorrow`
+  parameter passes.
+* The cross-module check reuses the same walk (`CallOf`), so it gains the
+  same precision.
+* Thirteen new unit tests. The ten that reproduce the hole failed
+  before the fix (51 passed, 10 failed) and pass after it; the three
+  controls pass before and after. Workspace tests pass with all features.
+==== Echo loss variance V1–V4 ported, PENDING upstream merge (2026-12-15)
+
+* New `+src/abi/TypedWasm/ABI/EchoLossVariance.idr+` re-proves V1–V4 of
+  echo-types `+proofs/agda/EchoLossVariance.agda+` @ `+7193d33+` over the
+  kernel Loss grade: the modality `+D+`, the graded monad and its laws,
+  the V3 refutations with the boundary comonad, and V4 recovery. It adds
+  `+residueEta+` and `+residueJoin+`, which tie `+Tropical.ResidueMeasure+`
+  to `+mu+`.
+* The pin is on echo-types #393 and #394, which have not merged. Do not
+  merge this change until they have; then re-pin to the merge commit.
+* `+Echo.idr+` caveat 2 and its "what it defers" note point at the new
+  module, marked pending.
+
 ==== T5a plan, and an L10 soundness hole in the Rust verifier (2026-12-15)
 
 * New `docs/proposals/0008-t5a-verifier-refinement-plan.adoc` (`[draft]`):

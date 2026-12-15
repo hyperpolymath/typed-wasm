@@ -251,7 +251,7 @@ traceSoundness c tr legal =
 -- adds them: a choreography's protocol graded in ANY algebra of the grade
 -- kernel (TypedWasm.ABI.ResourceAlgebra), with the K-CUT-LOSS obligation
 -- stated for it and discharged by TypedWasm.ABI.KCut.kcutLoss — a port and
--- re-proof of choreographic-types `KCut.kcut-loss` @ edb784a (correspondence
+-- re-proof of choreographic-types `KCut.kcut-loss` @ f1ac4ad (correspondence
 -- ASSUMED; see KCut.idr).  Fragment: finite messages and binary choice,
 -- plain merge, synchronous.
 --

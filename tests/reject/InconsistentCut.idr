@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
 --
 -- MUST FAIL (tools/check-kernel-proofs.sh).  Mirrors choreographic-types
--- tests/reject/InconsistentCut.agda @ edb784a (K-7).
+-- tests/reject/InconsistentCut.agda @ f1ac4ad (K-7).
 --
 -- The protocol is projectable for party 2 (both branches identical), but
 -- the cut truncates the left branch after two messages and the right after
