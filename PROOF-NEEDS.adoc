@@ -5,6 +5,31 @@ typed-wasm’s formal verification. Read this file in full before touching
 `+src/abi/TypedWasm/ABI/*.idr+`. Written 2026-04-13 by the dual-AST /
 parser-panic cleanup Claude after a targeted audit.
 
+=== CURRENT STATE 2026-12-15 (T5a plan; read with the 2026-11-09 banner)
+
+____
+* *T5a plan:*
+  link:docs/proposals/0008-t5a-verifier-refinement-plan.adoc[proposal 0008]
+  plans the verifier↔spec link with Creusot (Pearlite contracts) and Verus
+  (PROOF-POLICY §1.2). Every obligation (O1–O7) is OPEN.
+* *L10 soundness hole found while planning:* the Rust verifier accepts valid
+  modules whose `Linear` parameter is never read (the read is skipped by
+  `br` or follows `return`) or is read on every iteration of a `loop`. Its
+  path walk splits only at `if`/`else` and ignores branches, returns and loop
+  repetition. Phase 0 of the plan fixes this before any proof.
+* *Spec mismatch:* `VerifierSpec.idr` states token uniqueness over
+  ownership intents; the verifier checks per-parameter kinds by per-path
+  counts. Its `verifierIsSound` relates two Idris2 predicates and says
+  nothing about the Rust code.
+* *T5b (WasmCert tie-back): OPEN, deferred by owner ruling (2026-12-15).*
+  Tying emitted bytes to a mechanised WebAssembly semantics
+  (WasmCert-Isabelle or WasmCert-Coq) is not scheduled. The status token
+  stays `OPEN`: PROOF-POLICY §5 has no "deferred" status, so the deferral is
+  recorded here as the reason. T1's execution gate remains the empirical
+  stand-in, and `wasmparser` decode faithfulness stays `ASSUMED` (proposal
+  0008, F4).
+____
+
 === CURRENT STATE 2026-11-09 (read this first; supersedes the 2026-04-13 summary below)
 
 ____

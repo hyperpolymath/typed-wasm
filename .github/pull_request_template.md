@@ -26,9 +26,7 @@
 
 ### As Applicable
 
-- [ ] `.machine_readable/descriptiles/STATE.a2ml` updated (if project state changed)
-- [ ] `.machine_readable/descriptiles/ECOSYSTEM.a2ml` updated (if integrations changed)
-- [ ] `.machine_readable/descriptiles/META.a2ml` updated (if architectural decisions changed)
+- [ ] The repo's chora deed (`typed-wasm_chora.deed`, once it exists) updated if project state, integrations or architecture changed. A2ML is retired: never add to or create an `.a2ml` file.
 - [ ] Documentation updated for user-facing changes
 - [ ] `TOPOLOGY.md` updated (if architecture changed)
 - [ ] `CHANGELOG` or release notes updated
