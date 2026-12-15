@@ -47,6 +47,10 @@ Status legend:
 | link:0007-affine-grade-mode-record-borrow-axis.adoc[0007]
 | Affine usage grade, module mode record (`typedwasm.mode`) and a separate borrow axis
 | `[draft]` — PROPOSED, not adopted
+
+| link:0008-t5a-verifier-refinement-plan.adoc[0008]
+| T5a — verifying the Rust verifier with Creusot, Pearlite and Verus
+| `[draft]` — a plan; every obligation OPEN
 |===
 
 NOTE: Proposals 0001 and 0002 were promoted to
