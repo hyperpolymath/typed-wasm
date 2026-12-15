@@ -8,15 +8,28 @@
 //
 // The OCaml original walks an in-memory instruction tree recursively.
 // wasmparser hands us a flat operator stream with structured-control
-// delimiters (Block/Loop/If/Else/End), so we run the same per-path
-// `(min, max)` algorithm with an explicit control-flow frame stack.
+// delimiters (Block/Loop/If/Else/End), so we run a per-path `(min, max)`
+// analysis with an explicit control-flow frame stack.
 //
-// For each control structure:
-//   - Block / Loop: a single path; uses inside accumulate into the
-//     enclosing frame's running total when the End fires.
-//   - If with no Else: implicit (0, 0) else-arm, so the contribution
-//     is (min(t_min, 0), max(t_max, 0)) = (0, t_max).
-//   - If/Else: contributes (min(t_min, e_min), max(t_max, e_max)).
+// The analysis follows control transfer, not just nesting (T5a phase 0,
+// docs/proposals/0008-t5a-verifier-refinement-plan.adoc):
+//   - The current point is reached by a set of paths, summarised as the
+//     fewest and most uses on any of them, or by none (after `br`,
+//     `br_table`, `return` or `unreachable`, until the next label end).
+//   - `br` / `br_if` / `br_table` to a `block`, `if` or the function body
+//     send the current paths to that construct's end; `return` sends them
+//     to the function's end.  At an `end` the paths that fall through and
+//     the paths that branched there are joined.
+//   - `if` without `else` has an implicit empty else-arm; `if`/`else`
+//     joins both arms.
+//   - A branch to a `loop` goes back to its start.  If any path reaches
+//     such a back-edge having used the counted operator since entering
+//     the loop, the loop can repeat that use without bound, and the
+//     maximum becomes unbounded (`u32::MAX`).  A back-edge reached with no
+//     use since loop entry adds nothing.
+//   - Exceptions, `try`, typed-reference branches and stack switching are
+//     not modelled: a body that uses them gets the range (0, unbounded),
+//     which no Linear or ExclBorrow parameter passes.
 //
 // Then verification rules per ownership kind:
 //   - Linear:      exactly once on every path
@@ -32,65 +45,123 @@ use crate::{OwnershipError, OwnershipKind, VerifyError, OWNERSHIP_SECTION_NAME};
 // Per-path use-range analysis
 // ----------------------------------------------------------------------
 
-/// Frame in the control-flow stack while walking a function body.
+/// The count reported for a use that a loop can repeat without bound.
+const UNBOUNDED: u32 = u32::MAX;
+
+/// The uses counted along the paths that reach one program point.
 ///
-/// Each frame tracks the running `(min, max)` use-count for the side of
-/// the control structure that is currently being scanned. For an `If`
-/// before its `Else` (or before `End` if there is no else), that side
-/// is the then-arm; after `Else`, it's the else-arm and the then-arm's
-/// totals are frozen in `then_min` / `then_max`.
+/// `min` and `max` are the fewest and the most counted operators on any
+/// such path since function entry. `since_loop[i]` is the most counted
+/// operators on any such path since entering the `i`-th enclosing open
+/// `loop` (outermost first). All counts saturate at [`UNBOUNDED`].
+#[derive(Debug, Clone)]
+struct Reach {
+    min: u32,
+    max: u32,
+    since_loop: Vec<u32>,
+}
+
+impl Reach {
+    /// One more counted operator on every path.
+    fn add_use(&mut self) {
+        self.min = self.min.saturating_add(1);
+        self.max = self.max.saturating_add(1);
+        for s in &mut self.since_loop {
+            *s = s.saturating_add(1);
+        }
+    }
+
+    /// Keep the counters of the `n` outermost loops: the ones still open
+    /// where a branch lands.
+    fn truncated(mut self, n: usize) -> Self {
+        self.since_loop.truncate(n);
+        self
+    }
+}
+
+/// Join two sets of paths reaching the same point. `None` is "no path"
+/// (dead code), the unit of the join.
+fn join(a: Option<Reach>, b: Option<Reach>) -> Option<Reach> {
+    match (a, b) {
+        (None, r) | (r, None) => r,
+        (Some(a), Some(b)) => {
+            let n = a.since_loop.len().min(b.since_loop.len());
+            Some(Reach {
+                min: a.min.min(b.min),
+                max: a.max.max(b.max),
+                since_loop: (0..n)
+                    .map(|i| a.since_loop[i].max(b.since_loop[i]))
+                    .collect(),
+            })
+        }
+    }
+}
+
+/// What kind of control construct a frame is, which decides where a
+/// branch to it goes.
 #[derive(Debug)]
-enum Frame {
-    /// Block, Loop, or the implicit body scope. Single execution path.
-    Plain { min: u32, max: u32 },
-    /// `If` before any `Else` is seen. Current side = then-arm.
-    IfThen { then_min: u32, then_max: u32 },
-    /// `If` after `Else`. Then-side totals are frozen; current side = else-arm.
-    IfElse {
-        then_min: u32,
-        then_max: u32,
-        else_min: u32,
-        else_max: u32,
+enum FrameKind {
+    /// The function body. `return` and a branch to it go to its end.
+    Body,
+    /// `block`. A branch to it goes to its end.
+    Block,
+    /// `loop`. A branch to it goes back to its start.
+    Loop,
+    /// `if`. A branch to it goes to its end. `entry` restarts the
+    /// else-arm; `then_end` holds the then-arm's paths once `else` is seen.
+    If {
+        entry: Option<Reach>,
+        then_end: Option<Reach>,
+        else_seen: bool,
     },
 }
 
-impl Frame {
-    /// Add `(m, x)` uses to the frame's currently-active side.
-    fn add_uses(&mut self, m: u32, x: u32) {
-        match self {
-            Frame::Plain { min, max } => {
-                *min += m;
-                *max += x;
-            }
-            Frame::IfThen { then_min, then_max } => {
-                *then_min += m;
-                *then_max += x;
-            }
-            Frame::IfElse {
-                else_min, else_max, ..
-            } => {
-                *else_min += m;
-                *else_max += x;
-            }
-        }
-    }
+/// Frame in the control-flow stack while walking a function body.
+#[derive(Debug)]
+struct Frame {
+    kind: FrameKind,
+    /// How many `loop`s are open outside this frame.
+    loops_outside: usize,
+    /// Paths that branch to this frame's end (every kind but `Loop`).
+    exits: Option<Reach>,
+    /// For a `Loop`: the most uses since loop entry on any path that
+    /// reaches a back-edge, or `None` if no back-edge is reached.
+    back_edge_uses: Option<u32>,
+}
 
-    /// Collapse this frame's contribution to `(min, max)` as if its
-    /// scope just closed.
-    fn collapse(&self) -> (u32, u32) {
-        match *self {
-            Frame::Plain { min, max } => (min, max),
-            // No `Else` seen: the else-arm is implicitly empty (0, 0).
-            // min(then_min, 0) = 0; max(then_max, 0) = then_max.
-            Frame::IfThen { then_max, .. } => (0, then_max),
-            Frame::IfElse {
-                then_min,
-                then_max,
-                else_min,
-                else_max,
-            } => (then_min.min(else_min), then_max.max(else_max)),
+impl Frame {
+    fn new(kind: FrameKind, loops_outside: usize) -> Self {
+        Frame {
+            kind,
+            loops_outside,
+            exits: None,
+            back_edge_uses: None,
         }
     }
+}
+
+/// Send the paths in `cur` along a branch to the frame `depth` levels up.
+/// Returns `false` when `depth` names no enclosing frame.
+fn branch(stack: &mut [Frame], depth: u32, cur: &Option<Reach>) -> bool {
+    let Some(idx) = (depth as usize)
+        .checked_add(1)
+        .and_then(|d| stack.len().checked_sub(d))
+    else {
+        return false;
+    };
+    let Some(r) = cur.clone() else {
+        // A branch in dead code sends no paths anywhere.
+        return true;
+    };
+    let f = &mut stack[idx];
+    if let FrameKind::Loop = f.kind {
+        let since = r.since_loop.get(f.loops_outside).copied().unwrap_or(0);
+        f.back_edge_uses = Some(f.back_edge_uses.map_or(since, |b| b.max(since)));
+    } else {
+        let level = f.loops_outside;
+        f.exits = join(f.exits.take(), Some(r.truncated(level)));
+    }
+    true
 }
 
 /// Predicate distinguishing the operator we're counting from everything
@@ -120,82 +191,183 @@ impl OpCounter for CallOf {
 /// Compute the per-path `(min_uses, max_uses)` count for the operator
 /// described by `counter` across a function body's instruction stream.
 ///
-/// Streaming equivalent of OCaml `Tw_verify.count_uses_range`. The body
-/// reader must yield every operator in order including the final `End`
-/// (which is what `wasmparser::FunctionBody::get_operators_reader`
-/// produces).
+/// Streaming equivalent of OCaml `Tw_verify.count_uses_range`, extended
+/// to follow branches, returns and loop back-edges (see the module
+/// header). The body reader must yield every operator in order including
+/// the final `End` (which is what
+/// `wasmparser::FunctionBody::get_operators_reader` produces).
+///
+/// The result is `(min, max)` over the paths that reach the function's
+/// end; a body no path completes (it always traps) gives `(0, 0)`. A
+/// body using a construct the analysis does not model gives
+/// `(0, UNBOUNDED)`.
 pub(crate) fn count_op_range<C: OpCounter>(
     body: FunctionBody<'_>,
     counter: &C,
 ) -> Result<(u32, u32), BinaryReaderError> {
-    let mut stack: Vec<Frame> = vec![Frame::Plain { min: 0, max: 0 }];
-    let mut final_result: Option<(u32, u32)> = None;
+    const NOT_MODELLED: (u32, u32) = (0, UNBOUNDED);
+
+    let mut stack: Vec<Frame> = vec![Frame::new(FrameKind::Body, 0)];
+    let mut cur: Option<Reach> = Some(Reach {
+        min: 0,
+        max: 0,
+        since_loop: Vec::new(),
+    });
+    let mut loops_open: usize = 0;
+    let mut final_paths: Option<Option<Reach>> = None;
 
     let reader = body.get_operators_reader()?;
     for op_result in reader {
         let op = op_result?;
 
         if counter.matches(&op) {
-            stack
-                .last_mut()
-                .expect("frame stack underflow on counted op")
-                .add_uses(1, 1);
+            if let Some(r) = cur.as_mut() {
+                r.add_use();
+            }
             continue;
         }
 
         match op {
-            Operator::Block { .. } | Operator::Loop { .. } => {
-                stack.push(Frame::Plain { min: 0, max: 0 });
+            Operator::Block { .. } => stack.push(Frame::new(FrameKind::Block, loops_open)),
+            Operator::Loop { .. } => {
+                stack.push(Frame::new(FrameKind::Loop, loops_open));
+                loops_open += 1;
+                if let Some(r) = cur.as_mut() {
+                    r.since_loop.push(0);
+                }
             }
-            Operator::If { .. } => {
-                stack.push(Frame::IfThen {
-                    then_min: 0,
-                    then_max: 0,
-                });
-            }
+            Operator::If { .. } => stack.push(Frame::new(
+                FrameKind::If {
+                    entry: cur.clone(),
+                    then_end: None,
+                    else_seen: false,
+                },
+                loops_open,
+            )),
             Operator::Else => {
                 let top = stack.last_mut().expect("frame stack underflow at Else");
-                match *top {
-                    Frame::IfThen { then_min, then_max } => {
-                        *top = Frame::IfElse {
-                            then_min,
-                            then_max,
-                            else_min: 0,
-                            else_max: 0,
-                        };
+                match &mut top.kind {
+                    FrameKind::If {
+                        entry,
+                        then_end,
+                        else_seen,
+                    } => {
+                        *then_end = cur.take();
+                        cur = entry.clone();
+                        *else_seen = true;
                     }
                     _ => unreachable!("Else without matching If"),
                 }
             }
             Operator::End => {
-                let popped = stack.pop().expect("frame stack underflow at End");
-                let (m, x) = popped.collapse();
-                if let Some(parent) = stack.last_mut() {
-                    parent.add_uses(m, x);
+                let f = stack.pop().expect("frame stack underflow at End");
+                let after = match f.kind {
+                    FrameKind::Body | FrameKind::Block => join(cur.take(), f.exits),
+                    FrameKind::If {
+                        entry,
+                        then_end,
+                        else_seen,
+                    } => {
+                        // Without `else`, the else-arm is empty: the paths
+                        // that entered the `if` reach its end unchanged.
+                        let arms = if else_seen {
+                            join(then_end, cur.take())
+                        } else {
+                            join(cur.take(), entry)
+                        };
+                        join(arms, f.exits)
+                    }
+                    FrameKind::Loop => {
+                        loops_open -= 1;
+                        let mut r = cur.take().map(|r| r.truncated(f.loops_outside));
+                        if f.back_edge_uses.is_some_and(|u| u > 0) {
+                            // A back-edge can repeat a use: no upper bound.
+                            if let Some(r) = r.as_mut() {
+                                r.max = UNBOUNDED;
+                            }
+                        }
+                        r
+                    }
+                };
+                if stack.is_empty() {
+                    // The function body's own End.
+                    final_paths = Some(after);
                 } else {
-                    // Outermost frame just closed: this was the final End
-                    // of the function body.
-                    final_result = Some((m, x));
+                    cur = after;
                 }
             }
+            Operator::Br { relative_depth } => {
+                if !branch(&mut stack, relative_depth, &cur) {
+                    return Ok(NOT_MODELLED);
+                }
+                cur = None;
+            }
+            Operator::BrIf { relative_depth } => {
+                if !branch(&mut stack, relative_depth, &cur) {
+                    return Ok(NOT_MODELLED);
+                }
+            }
+            Operator::BrTable { targets } => {
+                for target in targets.targets() {
+                    if !branch(&mut stack, target?, &cur) {
+                        return Ok(NOT_MODELLED);
+                    }
+                }
+                if !branch(&mut stack, targets.default(), &cur) {
+                    return Ok(NOT_MODELLED);
+                }
+                cur = None;
+            }
+            Operator::Return
+            | Operator::ReturnCall { .. }
+            | Operator::ReturnCallIndirect { .. }
+            | Operator::ReturnCallRef { .. } => {
+                if let Some(r) = cur.take() {
+                    let body_frame = &mut stack[0];
+                    body_frame.exits = join(body_frame.exits.take(), Some(r.truncated(0)));
+                }
+            }
+            Operator::Unreachable => {
+                // A trap: no path continues past it.
+                cur = None;
+            }
+            // Exceptions, typed-reference branches and stack switching
+            // transfer control in ways this analysis does not follow.
+            Operator::Throw { .. }
+            | Operator::ThrowRef
+            | Operator::Rethrow { .. }
+            | Operator::Try { .. }
+            | Operator::TryTable { .. }
+            | Operator::Catch { .. }
+            | Operator::CatchAll
+            | Operator::Delegate { .. }
+            | Operator::BrOnNull { .. }
+            | Operator::BrOnNonNull { .. }
+            | Operator::BrOnCast { .. }
+            | Operator::BrOnCastFail { .. }
+            | Operator::BrOnCastDescEq { .. }
+            | Operator::BrOnCastDescEqFail { .. }
+            | Operator::Resume { .. }
+            | Operator::ResumeThrow { .. }
+            | Operator::ResumeThrowRef { .. }
+            | Operator::Switch { .. }
+            | Operator::Suspend { .. } => return Ok(NOT_MODELLED),
             _ => {}
         }
     }
 
     // wasmparser emits the function-body terminating End as part of the
-    // operator stream, so `final_result` is normally set when the loop
+    // operator stream, so `final_paths` is normally set when the loop
     // exits. If a fixture omits that End (synthetic / malformed input),
-    // fall back to the bottom-frame accumulator so we still produce a
-    // total.
-    if let Some(r) = final_result {
-        Ok(r)
-    } else {
-        Ok(stack
-            .into_iter()
-            .next()
-            .map(|f| f.collapse())
-            .unwrap_or((0, 0)))
-    }
+    // close the body frame here so we still produce a total.
+    let paths = match final_paths {
+        Some(p) => p,
+        None => {
+            let body_exits = stack.into_iter().next().and_then(|f| f.exits);
+            join(cur, body_exits)
+        }
+    };
+    Ok(paths.map_or((0, 0), |r| (r.min, r.max)))
 }
 
 /// Compute the per-path `(min, max)` count for `local_get local_idx`
@@ -760,7 +932,10 @@ mod tests {
             Instruction::Return,
         ]);
         assert!(
-            matches!(errs.as_slice(), [OwnershipError::LinearNotUsed { param_idx: 0, .. }]),
+            matches!(
+                errs.as_slice(),
+                [OwnershipError::LinearNotUsed { param_idx: 0, .. }]
+            ),
             "got {errs:?}"
         );
     }
@@ -775,7 +950,10 @@ mod tests {
             Instruction::Drop,
         ]);
         assert!(
-            matches!(errs.as_slice(), [OwnershipError::LinearNotUsed { param_idx: 0, .. }]),
+            matches!(
+                errs.as_slice(),
+                [OwnershipError::LinearNotUsed { param_idx: 0, .. }]
+            ),
             "got {errs:?}"
         );
     }

@@ -9,6 +9,28 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== L10 verifier follows branches, returns and loop back-edges (2026-12-15)
+
+* Soundness fix (proposal 0008, T5a phase 0). The intra-function L7/L10
+  walk (`count_op_range` in `crates/typed-wasm-verify/src/verify.rs`) split
+  paths only at `if`/`else`. It accepted valid modules whose `Linear`
+  parameter is never read (the read skipped by `br`, `br_if` or
+  `br_table`, or after `return` or `unreachable`), or is read on every
+  iteration of a `loop` that branches back.
+* The walk now sends paths along `br`, `br_if`, `br_table`, `return`
+  (and `return_call*`) to their targets and joins them at each label end.
+  `unreachable` ends a path. A use that a loop back-edge can repeat
+  makes the maximum unbounded; a back-edge reached with no use since
+  loop entry adds nothing, so a read after the back-edge still counts once.
+  Exceptions, `try`, typed-reference branches and stack switching are not
+  modelled and give `(0, unbounded)`, which no `Linear` or `ExclBorrow`
+  parameter passes.
+* The cross-module check reuses the same walk (`CallOf`), so it gains the
+  same precision.
+* Thirteen new unit tests. The ten that reproduce the hole failed
+  before the fix (51 passed, 10 failed) and pass after it; the three
+  controls pass before and after. Workspace tests pass with all features.
+
 ==== Proposal 0007: name the argument of `tokenOf` (2026-11-16)
 
 * The sketch in `docs/proposals/0007-affine-grade-mode-record-borrow-axis.adoc`
