@@ -21,6 +21,13 @@ ____
   ownership intents; the verifier checks per-parameter kinds by per-path
   counts. Its `verifierIsSound` relates two Idris2 predicates and says
   nothing about the Rust code.
+* *T5b (WasmCert tie-back): OPEN, deferred by owner ruling (2026-12-15).*
+  Tying emitted bytes to a mechanised WebAssembly semantics
+  (WasmCert-Isabelle or WasmCert-Coq) is not scheduled. The status token
+  stays `OPEN`: PROOF-POLICY §5 has no "deferred" status, so the deferral is
+  recorded here as the reason. T1's execution gate remains the empirical
+  stand-in, and `wasmparser` decode faithfulness stays `ASSUMED` (proposal
+  0008, F4).
 ____
 
 === CURRENT STATE 2026-11-09 (read this first; supersedes the 2026-04-13 summary below)
