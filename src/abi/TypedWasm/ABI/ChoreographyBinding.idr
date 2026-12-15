@@ -29,10 +29,11 @@
 --     graded choreography by Choreography.l16KCutLoss, unchanged.
 --
 -- WHAT STAYS OPEN.  The fragment is the K-CUT one: finite, binary choice,
--- plain merge, synchronous; asynchrony (queues) is OPEN upstream in
--- choreographic-types.  Payload types are not related to grades.  No surface
--- checker emits `Realises`.  The correspondence of KCut.idr to
--- choreographic-types stays ASSUMED (port-and-reprove).
+-- plain merge, synchronous.  Asynchronous runs (KCutAsync, KCutAsyncQueue)
+-- are bound to the choreography in ChoreographyAsyncBinding.idr.  Payload
+-- types are not related to grades.  No surface checker emits `Realises`.
+-- The correspondence of KCut.idr to choreographic-types stays ASSUMED
+-- (port-and-reprove).
 --
 -- This module is typed-wasm's own; it is not ported from choreographic-types.
 --

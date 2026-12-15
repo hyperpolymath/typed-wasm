@@ -62,8 +62,12 @@ summary no longer describes the tree.
   @ `f1ac4ad` are ported in `KCutAsync.idr` and `KCutAsyncQueue.idr`
   (PROVEN in Idris2, correspondence ASSUMED); Y-14 is TESTED by two
   rejects. Y-4..Y-8 (asynchronous knowledge) need epistemic-types and are
-  OPEN here. Y-13 is a limit: only prefix cuts are covered. Binding
-  asynchronous runs to the choreography's traces is OPEN.
+  OPEN here. Y-13 is a limit: only prefix cuts are covered. Asynchronous
+  runs of a realising protocol are bound to the choreography in
+  `ChoreographyAsyncBinding.idr` (PROVEN in Idris2): what a run sent,
+  received and holds in flight are each a `LegalTrace`, what it sent is a
+  prefix of a synchronous run, and at a causal cut consistent for the
+  receiver FIFO and sent = received ++ queue hold on declared messages.
 * *Gate:* `tools/check-kernel-proofs.sh` (build, every
   `tests/reject/*.idr` refused at its `invalid` declaration with its
   expected message, the transcription table, negative controls) and

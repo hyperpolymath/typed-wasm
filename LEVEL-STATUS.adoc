@@ -210,7 +210,7 @@ front-end checks L15-A, L15-B and L15-C (per call site, top-level
 module); 007 lowering DONE (task #9). Isolated-module bodies and
 cross-module calls are not checked (proposal 0004).*
 
-|16 |Agent choreography |Choreography.idr + KCut.idr + KCutAsync.idr + KCutAsyncQueue.idr + ChoreographyBinding.idr |(future) |12 parser/Checker
+|16 |Agent choreography |Choreography.idr + KCut.idr + KCutAsync.idr + KCutAsyncQueue.idr + ChoreographyBinding.idr + ChoreographyAsyncBinding.idr |(future) |12 parser/Checker
 tests |*v1.5 — composition proof over L13+L14+L15 live; surface checker
 enforces L16-A (role targets exist), L16-B (message endpoints declared),
 L16-C (payload primitive/declared region ref), L16-D (exact
@@ -239,8 +239,14 @@ interaction in flight only the one in use (sender only) satisfies Y-2 (PROVEN in
 `+tests/reject/{FifoOvertake,ReceiveWithoutSend}.idr+`; Y-4..Y-8 need
 epistemic-types and are not ported. An asynchronous cut is a prefix of the
 global type, so two independent interactions cannot be cut out of order
-(Y-13: only prefix cuts are covered). Binding asynchronous runs to the
-choreography's traces is OPEN.*
+(Y-13: only prefix cuts are covered). Asynchronous runs of a realising
+protocol are the choreography's own (`+ChoreographyAsyncBinding.idr+`,
+PROVEN): what a run sent, received and holds in flight are each a
+`+LegalTrace+`, what it sent is a prefix of a synchronous `+RunTrace+`,
+nothing is in flight at a settled cut, every message on a channel is
+declared between its roles, and at a causal cut consistent for the
+receiver FIFO and sent = received ++ queue hold on declared messages; `+tests/reject/InFlightReceived.idr+` refuses a message
+in flight counted as received.*
 |===
 
 *[sfap]* = "`so far as possible`" — proofs are machine-checked in Idris2
@@ -356,6 +362,17 @@ ported). The graded protocol is the choreography's own: `+RoleAt+`
 `+someRun+` (every realising protocol has a run), `+realisesDeclared+`
 (realising implies `+PartiesDeclared+`), `+realisedGraded+`,
 `+realisedSoundness+`. Reject `+tests/reject/MisroutedMessage.idr+`
+refused for the intended reason.
+
+|ChoreographyAsyncBinding.idr |0 |0 |0 |Added 2026-12-15. typed-wasm's own
+(not ported). Asynchronous runs of a realising protocol: `+aRunTrace+`,
+`+aChanLog+`, `+AllDeclared+`, `+Routed+`, `+SameShape+`. PROVEN:
+`+asyncDeclared+` with `+sentLegal+` / `+receivedLegal+` / `+queueLegal+`,
+`+asyncExtends+` (a prefix of a synchronous `+RunTrace+`),
+`+settledQueue+`, `+settledReceived+`, `+embedQueue+`, `+asyncRouted+`,
+`+asyncFifo+` and `+asyncChannelSplit+` (Y-9 and Y-10 on declared
+messages, transported from `+KCutAsyncQueue.fifo+`),
+`+asyncRealisedSoundness+`. Reject `+tests/reject/InFlightReceived.idr+`
 refused for the intended reason.
 
 |KCut.idr |0 |0 |0 |In package (PWL-01 step 4, 2026-10-14). K-CUT-LOSS
