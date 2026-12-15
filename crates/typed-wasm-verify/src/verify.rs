@@ -188,152 +188,12 @@ impl OpCounter for CallOf {
     }
 }
 
-/// Compute the per-path `(min_uses, max_uses)` count for the operator
-/// described by `counter` across a function body's instruction stream.
-///
-/// Streaming equivalent of OCaml `Tw_verify.count_uses_range`, extended
-/// to follow branches, returns and loop back-edges (see the module
-/// header). The body reader must yield every operator in order including
-/// the final `End` (which is what
-/// `wasmparser::FunctionBody::get_operators_reader` produces).
-///
-/// The result is `(min, max)` over the paths that reach the function's
-/// end; a body no path completes (it always traps) gives `(0, 0)`. A
-/// body using a construct the analysis does not model gives
-/// `(0, UNBOUNDED)`.
-pub(crate) fn count_op_range<C: OpCounter>(
-    body: FunctionBody<'_>,
-    counter: &C,
-) -> Result<(u32, u32), BinaryReaderError> {
-    const NOT_MODELLED: (u32, u32) = (0, UNBOUNDED);
-
-    let mut stack: Vec<Frame> = vec![Frame::new(FrameKind::Body, 0)];
-    let mut cur: Option<Reach> = Some(Reach {
-        min: 0,
-        max: 0,
-        since_loop: Vec::new(),
-    });
-    let mut loops_open: usize = 0;
-    let mut final_paths: Option<Option<Reach>> = None;
-
-    let reader = body.get_operators_reader()?;
-    for op_result in reader {
-        let op = op_result?;
-
-        if counter.matches(&op) {
-            if let Some(r) = cur.as_mut() {
-                r.add_use();
-            }
-            continue;
-        }
-
-        match op {
-            Operator::Block { .. } => stack.push(Frame::new(FrameKind::Block, loops_open)),
-            Operator::Loop { .. } => {
-                stack.push(Frame::new(FrameKind::Loop, loops_open));
-                loops_open += 1;
-                if let Some(r) = cur.as_mut() {
-                    r.since_loop.push(0);
-                }
-            }
-            Operator::If { .. } => stack.push(Frame::new(
-                FrameKind::If {
-                    entry: cur.clone(),
-                    then_end: None,
-                    else_seen: false,
-                },
-                loops_open,
-            )),
-            Operator::Else => {
-                let top = stack.last_mut().expect("frame stack underflow at Else");
-                match &mut top.kind {
-                    FrameKind::If {
-                        entry,
-                        then_end,
-                        else_seen,
-                    } => {
-                        *then_end = cur.take();
-                        cur = entry.clone();
-                        *else_seen = true;
-                    }
-                    _ => unreachable!("Else without matching If"),
-                }
-            }
-            Operator::End => {
-                let f = stack.pop().expect("frame stack underflow at End");
-                let after = match f.kind {
-                    FrameKind::Body | FrameKind::Block => join(cur.take(), f.exits),
-                    FrameKind::If {
-                        entry,
-                        then_end,
-                        else_seen,
-                    } => {
-                        // Without `else`, the else-arm is empty: the paths
-                        // that entered the `if` reach its end unchanged.
-                        let arms = if else_seen {
-                            join(then_end, cur.take())
-                        } else {
-                            join(cur.take(), entry)
-                        };
-                        join(arms, f.exits)
-                    }
-                    FrameKind::Loop => {
-                        loops_open -= 1;
-                        let mut r = cur.take().map(|r| r.truncated(f.loops_outside));
-                        if f.back_edge_uses.is_some_and(|u| u > 0) {
-                            // A back-edge can repeat a use: no upper bound.
-                            if let Some(r) = r.as_mut() {
-                                r.max = UNBOUNDED;
-                            }
-                        }
-                        r
-                    }
-                };
-                if stack.is_empty() {
-                    // The function body's own End.
-                    final_paths = Some(after);
-                } else {
-                    cur = after;
-                }
-            }
-            Operator::Br { relative_depth } => {
-                if !branch(&mut stack, relative_depth, &cur) {
-                    return Ok(NOT_MODELLED);
-                }
-                cur = None;
-            }
-            Operator::BrIf { relative_depth } => {
-                if !branch(&mut stack, relative_depth, &cur) {
-                    return Ok(NOT_MODELLED);
-                }
-            }
-            Operator::BrTable { targets } => {
-                for target in targets.targets() {
-                    if !branch(&mut stack, target?, &cur) {
-                        return Ok(NOT_MODELLED);
-                    }
-                }
-                if !branch(&mut stack, targets.default(), &cur) {
-                    return Ok(NOT_MODELLED);
-                }
-                cur = None;
-            }
-            Operator::Return
-            | Operator::ReturnCall { .. }
-            | Operator::ReturnCallIndirect { .. }
-            | Operator::ReturnCallRef { .. } => {
-                if let Some(r) = cur.take() {
-                    let body_frame = &mut stack[0];
-                    body_frame.exits = join(body_frame.exits.take(), Some(r.truncated(0)));
-                }
-            }
-            Operator::Unreachable => {
-                // A trap: no path continues past it.
-                cur = None;
-            }
-            // Exceptions, typed-reference branches and stack switching
-            // transfer control in ways this analysis does not follow.
-            Operator::Throw { .. }
+/// Operators that transfer control in ways the analysis does not follow:
+/// exceptions, typed-reference branches and stack switching.
+fn is_not_modelled(op: &Operator<'_>) -> bool {
+    matches!(
+        op,
+        Operator::Throw { .. }
             | Operator::ThrowRef
             | Operator::Rethrow { .. }
             | Operator::Try { .. }
@@ -351,23 +211,239 @@ pub(crate) fn count_op_range<C: OpCounter>(
             | Operator::ResumeThrow { .. }
             | Operator::ResumeThrowRef { .. }
             | Operator::Switch { .. }
-            | Operator::Suspend { .. } => return Ok(NOT_MODELLED),
-            _ => {}
+            | Operator::Suspend { .. }
+    )
+}
+
+/// The state of a walk over one function body.
+struct Walk {
+    /// Open control constructs, innermost last; `stack[0]` is the body.
+    stack: Vec<Frame>,
+    /// The paths reaching the current point (`None`: dead code).
+    cur: Option<Reach>,
+    /// How many `loop`s are open at the current point.
+    loops_open: usize,
+    /// Set when the body's own `End` closes: the paths reaching the end.
+    finished: Option<Option<Reach>>,
+}
+
+/// What a step found: keep walking, or a construct the analysis does
+/// not model.
+enum Step {
+    Continue,
+    NotModelled,
+}
+
+impl Walk {
+    fn new() -> Self {
+        Walk {
+            stack: vec![Frame::new(FrameKind::Body, 0)],
+            cur: Some(Reach {
+                min: 0,
+                max: 0,
+                since_loop: Vec::new(),
+            }),
+            loops_open: 0,
+            finished: None,
         }
     }
 
-    // wasmparser emits the function-body terminating End as part of the
-    // operator stream, so `final_paths` is normally set when the loop
-    // exits. If a fixture omits that End (synthetic / malformed input),
-    // close the body frame here so we still produce a total.
-    let paths = match final_paths {
-        Some(p) => p,
-        None => {
-            let body_exits = stack.into_iter().next().and_then(|f| f.exits);
-            join(cur, body_exits)
+    fn add_use(&mut self) {
+        if let Some(r) = self.cur.as_mut() {
+            r.add_use();
         }
-    };
-    Ok(paths.map_or((0, 0), |r| (r.min, r.max)))
+    }
+
+    fn open(&mut self, kind: FrameKind) {
+        self.stack.push(Frame::new(kind, self.loops_open));
+    }
+
+    fn open_loop(&mut self) {
+        self.open(FrameKind::Loop);
+        self.loops_open += 1;
+        if let Some(r) = self.cur.as_mut() {
+            r.since_loop.push(0);
+        }
+    }
+
+    fn open_if(&mut self) {
+        let entry = self.cur.clone();
+        self.open(FrameKind::If {
+            entry,
+            then_end: None,
+            else_seen: false,
+        });
+    }
+
+    fn on_else(&mut self) {
+        let top = self
+            .stack
+            .last_mut()
+            .expect("frame stack underflow at Else");
+        match &mut top.kind {
+            FrameKind::If {
+                entry,
+                then_end,
+                else_seen,
+            } => {
+                *then_end = self.cur.take();
+                self.cur = entry.clone();
+                *else_seen = true;
+            }
+            _ => unreachable!("Else without matching If"),
+        }
+    }
+
+    /// The paths that leave a closing frame by falling through its end.
+    fn close(&mut self, f: Frame) -> Option<Reach> {
+        let cur = self.cur.take();
+        match f.kind {
+            FrameKind::Body | FrameKind::Block => join(cur, f.exits),
+            FrameKind::If {
+                entry,
+                then_end,
+                else_seen,
+            } => {
+                // Without `else`, the else-arm is empty: the paths that
+                // entered the `if` reach its end unchanged.
+                let arms = if else_seen {
+                    join(then_end, cur)
+                } else {
+                    join(cur, entry)
+                };
+                join(arms, f.exits)
+            }
+            FrameKind::Loop => {
+                self.loops_open -= 1;
+                let repeats_a_use = f.back_edge_uses.is_some_and(|u| u > 0);
+                cur.map(|r| {
+                    let mut r = r.truncated(f.loops_outside);
+                    if repeats_a_use {
+                        // A back-edge can repeat a use: no upper bound.
+                        r.max = UNBOUNDED;
+                    }
+                    r
+                })
+            }
+        }
+    }
+
+    fn on_end(&mut self) {
+        let f = self.stack.pop().expect("frame stack underflow at End");
+        let after = self.close(f);
+        if self.stack.is_empty() {
+            // The function body's own End.
+            self.finished = Some(after);
+        } else {
+            self.cur = after;
+        }
+    }
+
+    /// A branch to the frame `depth` levels up. `false` when no frame is
+    /// that deep.
+    fn branch_to(&mut self, depth: u32) -> bool {
+        branch(&mut self.stack, depth, &self.cur)
+    }
+
+    fn on_br_table(
+        &mut self,
+        targets: &wasmparser::BrTable<'_>,
+    ) -> Result<Step, BinaryReaderError> {
+        for target in targets.targets() {
+            if !self.branch_to(target?) {
+                return Ok(Step::NotModelled);
+            }
+        }
+        if !self.branch_to(targets.default()) {
+            return Ok(Step::NotModelled);
+        }
+        self.cur = None;
+        Ok(Step::Continue)
+    }
+
+    fn on_return(&mut self) {
+        if let Some(r) = self.cur.take() {
+            let body = &mut self.stack[0];
+            body.exits = join(body.exits.take(), Some(r.truncated(0)));
+        }
+    }
+
+    /// Take one operator that is not the counted one.
+    fn step(&mut self, op: &Operator<'_>) -> Result<Step, BinaryReaderError> {
+        match op {
+            Operator::Block { .. } => self.open(FrameKind::Block),
+            Operator::Loop { .. } => self.open_loop(),
+            Operator::If { .. } => self.open_if(),
+            Operator::Else => self.on_else(),
+            Operator::End => self.on_end(),
+            Operator::Br { relative_depth } => {
+                if !self.branch_to(*relative_depth) {
+                    return Ok(Step::NotModelled);
+                }
+                self.cur = None;
+            }
+            Operator::BrIf { relative_depth } => {
+                if !self.branch_to(*relative_depth) {
+                    return Ok(Step::NotModelled);
+                }
+            }
+            Operator::BrTable { targets } => return self.on_br_table(targets),
+            Operator::Return
+            | Operator::ReturnCall { .. }
+            | Operator::ReturnCallIndirect { .. }
+            | Operator::ReturnCallRef { .. } => self.on_return(),
+            // A trap: no path continues past it.
+            Operator::Unreachable => self.cur = None,
+            op if is_not_modelled(op) => return Ok(Step::NotModelled),
+            _ => {}
+        }
+        Ok(Step::Continue)
+    }
+
+    /// `(min, max)` over the paths that reach the function's end.
+    fn result(self) -> (u32, u32) {
+        // wasmparser emits the function-body terminating End as part of
+        // the operator stream, so `finished` is normally set. If a fixture
+        // omits that End (synthetic / malformed input), close the body
+        // frame here so we still produce a total.
+        let paths = match self.finished {
+            Some(p) => p,
+            None => {
+                let body_exits = self.stack.into_iter().next().and_then(|f| f.exits);
+                join(self.cur, body_exits)
+            }
+        };
+        paths.map_or((0, 0), |r| (r.min, r.max))
+    }
+}
+
+/// Compute the per-path `(min_uses, max_uses)` count for the operator
+/// described by `counter` across a function body's instruction stream.
+///
+/// Streaming equivalent of OCaml `Tw_verify.count_uses_range`, extended
+/// to follow branches, returns and loop back-edges (see the module
+/// header). The body reader must yield every operator in order including
+/// the final `End` (which is what
+/// `wasmparser::FunctionBody::get_operators_reader` produces).
+///
+/// The result is `(min, max)` over the paths that reach the function's
+/// end; a body no path completes (it always traps) gives `(0, 0)`. A
+/// body using a construct the analysis does not model gives
+/// `(0, UNBOUNDED)`.
+pub(crate) fn count_op_range<C: OpCounter>(
+    body: FunctionBody<'_>,
+    counter: &C,
+) -> Result<(u32, u32), BinaryReaderError> {
+    let mut walk = Walk::new();
+    for op_result in body.get_operators_reader()? {
+        let op = op_result?;
+        if counter.matches(&op) {
+            walk.add_use();
+        } else if let Step::NotModelled = walk.step(&op)? {
+            return Ok((0, UNBOUNDED));
+        }
+    }
+    Ok(walk.result())
 }
 
 /// Compute the per-path `(min, max)` count for `local_get local_idx`
