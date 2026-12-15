@@ -31,6 +31,12 @@ summary no longer describes the tree.
   `tests/reject/*.idr` refused at its `invalid` declaration with its
   expected message, the transcription table, negative controls) and
   `tests/proof/regression.mjs --strict`.
+* *Echo variance (2026-12-15, PENDING):* `+EchoLossVariance.idr+` ports
+  echo-types V1–V4 (`+EchoLossVariance.agda+` @ 7193d33, on echo-types
+  #393/#394, not yet merged): the echo grade is a graded monad over Loss;
+  recovery-direction comonads are refuted; a bare comonad remains as a
+  boundary. PROVEN in Idris2, correspondence ASSUMED. Re-pin to the
+  upstream merge commit before this lands.
 * *Open, as recorded:* the L13 binding is not linked to `memory.grow`;
   the T4 layout lemma and the T5a/T5b verifier tie-backs are as the
   2026-06-16 banner left them (not rechecked in this pass).
