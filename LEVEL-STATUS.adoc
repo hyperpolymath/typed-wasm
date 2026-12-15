@@ -210,7 +210,7 @@ front-end checks L15-A, L15-B and L15-C (per call site, top-level
 module); 007 lowering DONE (task #9). Isolated-module bodies and
 cross-module calls are not checked (proposal 0004).*
 
-|16 |Agent choreography |Choreography.idr + KCut.idr + KCutAsync.idr + KCutAsyncQueue.idr |(future) |12 parser/Checker
+|16 |Agent choreography |Choreography.idr + KCut.idr + KCutAsync.idr + KCutAsyncQueue.idr + ChoreographyBinding.idr |(future) |12 parser/Checker
 tests |*v1.5 — composition proof over L13+L14+L15 live; surface checker
 enforces L16-A (role targets exist), L16-B (message endpoints declared),
 L16-C (payload primitive/declared region ref), L16-D (exact
@@ -222,9 +222,15 @@ the K-CUT-LOSS obligation `+L16KCutLoss+` discharged by `+l16KCutLoss+` =
 MaxPlus, HWM: PROVEN in Idris2; correspondence ASSUMED; K-7 TESTED by
 `+tests/reject/{UnprojectableChoice,InconsistentCut}.idr+`; K-4 not
 re-checked here). Fragment: finite, binary choice, plain merge,
-synchronous. That the graded protocol IS the choreography's
-`+messages+` / `+LegalTrace+` is OPEN (only `+PartiesDeclared+` is
-checked). Asynchrony: choreographic-types Y-1..Y-3 and Y-9..Y-13 @
+synchronous. That the graded protocol IS the choreography's own:
+PROVEN for a protocol that `+Realises+` the choreography
+(`+ChoreographyBinding.idr+`): every run is a `+LegalTrace+`
+(`+runsLegal+`, non-vacuous by `+someRun+`), realising subsumes
+`+PartiesDeclared+`, and L13–L15 hold along every run
+(`+realisedSoundness+`); `+tests/reject/MisroutedMessage.idr+` refuses a
+step routed against its declared message. No checker emits `+Realises+`;
+payloads are not related to grades. Asynchrony: choreographic-types
+Y-1..Y-3 and Y-9..Y-13 @
 `+f1ac4ad+` are ported — `+KCutAsync.akcutLoss+` (K-CUT-LOSS at
 asynchronous cuts, the sender paying at send and the receiver at receipt),
 and in `+KCutAsyncQueue+` FIFO on every channel, `+sent = received ++
@@ -342,6 +348,15 @@ item 3.
 |Choreography.idr |0 |0 |0 |In package (v1.5 / L16). PWL-01 step 4:
 `+GradedChoreography+`, `+PartiesDeclared+`, `+L16KCutLoss+` /
 `+l16KCutLoss+`.
+
+|ChoreographyBinding.idr |0 |0 |0 |Added 2026-12-15. typed-wasm's own (not
+ported). The graded protocol is the choreography's own: `+RoleAt+`
+(party i is the i-th declared role), `+StepDeclared+`, `+Realises+`,
+`+RunTrace+`. PROVEN: `+runsLegal+` (every run is a `+LegalTrace+`),
+`+someRun+` (every realising protocol has a run), `+realisesDeclared+`
+(realising implies `+PartiesDeclared+`), `+realisedGraded+`,
+`+realisedSoundness+`. Reject `+tests/reject/MisroutedMessage.idr+`
+refused for the intended reason.
 
 |KCut.idr |0 |0 |0 |In package (PWL-01 step 4, 2026-10-14). K-CUT-LOSS
 parametric in the grade kernel: graded `+Global+` / `+Local+` types,

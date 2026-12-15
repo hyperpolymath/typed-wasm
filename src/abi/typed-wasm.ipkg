@@ -26,6 +26,8 @@ modules = TypedWasm.ABI.Region
         , TypedWasm.ABI.KCutAsync
         , TypedWasm.ABI.KCutAsyncQueue
         , TypedWasm.ABI.Choreography
+        -- L16: the graded protocol is the choreography's own (typed-wasm's own)
+        , TypedWasm.ABI.ChoreographyBinding
         -- Grade kernel (PWL-01): transcribed from hyperpolymath/resource-algebra
         -- @ f0818f2; the one definition of min-plus (Loss), of max-plus
         -- (MaxPlus) and of min-max (MinMax) in the tree — tools/check-grade-kernel.sh.
