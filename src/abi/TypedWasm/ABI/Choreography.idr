@@ -259,7 +259,8 @@ traceSoundness c tr legal =
 -- declared `messages`, its runs the `LegalTrace`s) is proved in
 -- ChoreographyBinding.idr for a protocol that `Realises` the choreography.
 -- `PartiesDeclared` below only checks that every party index names a
--- declared role; `Realises` implies it.  Asynchrony (queues) is OPEN upstream.
+-- declared role; `Realises` implies it.  Asynchronous runs of a realising
+-- protocol are bound to its traces in ChoreographyAsyncBinding.idr.
 
 ||| Every party index in a protocol is below `n` (here: names a declared role).
 public export

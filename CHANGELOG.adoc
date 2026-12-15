@@ -9,6 +9,31 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== L16: asynchronous runs are the choreography's own (2026-12-15)
+
+* New module `ChoreographyAsyncBinding.idr` (typed-wasm's own, not ported)
+  binds asynchronous runs (KCutAsync, KCutAsyncQueue) of a protocol that
+  `Realises` its choreography. `aRunTrace` lists the declared message of
+  each interaction a run sends, delivered or in flight; `aChanLog` is the
+  same for one channel.
+* PROVEN in Idris2: every message sent is declared, so what a run sent,
+  received and holds in flight are each a `LegalTrace` (`asyncDeclared`);
+  what it sent is a prefix of a synchronous `RunTrace` (`asyncExtends`);
+  nothing is in flight at a settled cut, so at any synchronous cut
+  (`settledQueue`, `settledReceived`, `embedQueue`); every message on
+  channel s → r is declared from s's role to r's role (`asyncRouted`); at
+  a causal cut consistent for r, FIFO and sent = received ++ queue hold on
+  the declared messages of every channel into r (`asyncFifo`,
+  `asyncChannelSplit`, transported from `KCutAsyncQueue.fifo`); and L16
+  soundness along every asynchronous run (`asyncRealisedSoundness`; as for
+  synchronous runs, its conclusion does not depend on the trace).
+* New reject `tests/reject/InFlightReceived.idr`: a message still in
+  flight counted as received, refused at its `invalid` declaration.
+* This closes the item "binding asynchronous runs to the choreography's
+  traces", recorded as OPEN in `LEVEL-STATUS.adoc` and `PROOF-NEEDS.adoc`.
+  Still OPEN: Y-4 to Y-8 (epistemic-types), cuts that are not prefixes
+  (Y-13), payloads against grades, and a checker that emits `Realises`.
+
 ==== L13 occupancy bound to `memory.grow` (2026-12-15)
 
 * New module `OccupancyGrow.idr` (typed-wasm's own, not ported). A

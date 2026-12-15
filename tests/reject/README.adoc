@@ -25,6 +25,7 @@ because then the control proves nothing.
 | `UnprojectableChoice` | K-CUT-LOSS without the Projectable side-condition (choreographic-types K-7)
 | `InconsistentCut` | K-CUT-LOSS without the Consistent side-condition (choreographic-types K-7)
 | `FifoOvertake` | an asynchronous cut where a second message on a channel was received while the first is still in flight, accepted as causal (choreographic-types Y-14)
+| `InFlightReceived` | an asynchronous run of a realising protocol whose message is still in flight, counted as received
 | `MisroutedMessage` | an L16 protocol step from party 1 to party 0 carried by the message declared from role a (party 0) to role b (party 1)
 | `ReceiveWithoutSend` | an asynchronous cut where the receiver has received and the sender has not sent (choreographic-types Y-14)
 | `SkippedLevel` | a certificate chain that jumps from level 1 to level 3, skipping level 2
