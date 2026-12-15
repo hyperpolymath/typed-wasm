@@ -84,10 +84,13 @@ if (cd "$OCC" && AGDA=agda RESOURCE_ALGEBRA_SRC="$ROOT/$RA/src" bash scripts/che
 else
   cat "$OUT/upstream-occupancy.log"; err "upstream occupancy-types check failed at the pin"
 fi
-# choreographic-types: only the K-CUT-LOSS slice KCut.idr ports (KCut.agda and
-# its imports need resource-algebra alone; the rest of the repo also needs
-# epistemic-types), plus the two side-condition rejects (K-7), each of which
-# must be refused at its invalid declaration with upstream's "1 != 2".
+# choreographic-types: only the slices typed-wasm ports, whose imports need
+# resource-algebra alone (the rest of the repo also needs epistemic-types):
+# KCut.agda (K-1..K-5) for KCut.idr, Async.agda and AsyncQueue.agda (Y-1..Y-3,
+# Y-9..Y-13) for KCutAsync.idr and KCutAsyncQueue.idr; plus the two
+# side-condition rejects (K-7), each of which must be refused with upstream's
+# "1 != 2", and the two queue rejects (Y-14), each refused at its invalid
+# declaration because a local cut that holds a step is not stop.
 CT="_build/dependencies/choreographic-types"
 [ -d "$CT/src/Choreographic" ] || die "choreographic-types not fetched — run scripts/fetch-siblings.sh"
 echo "choreographic-types at $(git -C "$CT" rev-parse HEAD)"
@@ -97,6 +100,14 @@ if agda "${ct_flags[@]}" "$CT/src/Choreographic/KCut.agda" > "$OUT/upstream-kcut
 else
   cat "$OUT/upstream-kcut.log"; err "upstream choreographic-types KCut.agda failed at the pin"
 fi
+for mod in Async AsyncQueue; do
+  log="$OUT/upstream-$mod.log"
+  if agda "${ct_flags[@]}" "$CT/src/Choreographic/$mod.agda" > "$log" 2>&1; then
+    pass "upstream choreographic-types: $mod.agda checks against the resource-algebra pin"
+  else
+    cat "$log"; err "upstream choreographic-types $mod.agda failed at the pin"
+  fi
+done
 for name in UnprojectableChoice InconsistentCut; do
   log="$OUT/upstream-reject-$name.log"
   if agda "${ct_flags[@]}" -i "$CT/tests/reject" "$CT/tests/reject/$name.agda" > "$log" 2>&1; then
@@ -105,6 +116,18 @@ for name in UnprojectableChoice InconsistentCut; do
     cat "$log"; err "upstream reject $name refused for the wrong reason"
   else
     pass "upstream choreographic-types: rejected $name (1 != 2)"
+  fi
+done
+for name in FifoOvertake ReceiveWithoutSend; do
+  log="$OUT/upstream-reject-$name.log"
+  if agda "${ct_flags[@]}" -i "$CT/tests/reject" "$CT/tests/reject/$name.agda" > "$log" 2>&1; then
+    err "upstream reject $name ACCEPTED"
+  elif line="$(grep -n '^invalid =' "$CT/tests/reject/$name.agda" | cut -d: -f1)"
+       grep -qE "$WRONG_REASON" "$log" || ! grep -q "$name.agda:${line}," "$log" \
+       || ! grep -qE 'cont-(recv|send) .*!=' "$log"; then
+    cat "$log"; err "upstream reject $name refused for the wrong reason"
+  else
+    pass "upstream choreographic-types: rejected $name (a held step != stop)"
   fi
 done
 

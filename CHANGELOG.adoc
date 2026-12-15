@@ -9,6 +9,35 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== Asynchronous K-CUT-LOSS and queues ported; choreographic-types re-pinned to f1ac4ad (2026-12-15)
+
+* `scripts/fetch-siblings.sh` pins choreographic-types at `f1ac4ad` (was
+  `edb784a`). The synchronous slice `KCut.idr` ports changed upstream only
+  in its OPTIONS line and ledger comments; the headers that cite the pin
+  move with it.
+* New `src/abi/TypedWasm/ABI/KCutAsync.idr`, a port and re-proof of
+  choreographic-types `Async.agda`: asynchronous cuts, where each
+  interaction is delivered or in flight; K-CUT-LOSS at causal cuts
+  consistent for p (`akcutLoss`, Y-2) and its Loss, MaxPlus and HWM
+  instances; synchronous cuts are the cuts with nothing in flight (Y-1);
+  delivering an interaction changes only its receiver's local cut (Y-3).
+* New `src/abi/TypedWasm/ABI/KCutAsyncQueue.idr`, a port and re-proof of
+  `AsyncQueue.agda`: channel logs and queues as data; FIFO (Y-9);
+  `sent = received ++ queue` (Y-10); a cut is settled exactly when every
+  queue is empty, and there Y-2 is K-1 at the completion (Y-11); charging
+  an interaction in flight to everyone at send, or to nobody until
+  receipt, breaks Y-2 for any grade other than the unit (Y-12); and the
+  limit of the model: a cut is a prefix of the global type, so two
+  independent interactions cannot be cut out of order (Y-13).
+* New rejects `tests/reject/FifoOvertake.idr` and
+  `ReceiveWithoutSend.idr` mirror upstream Y-14.
+  `tools/check-kernel-proofs.sh` also checks upstream `Async.agda`,
+  `AsyncQueue.agda` and both Y-14 rejects at the pin.
+* PROVEN in Idris2; correspondence to the Agda statements ASSUMED
+  (port-and-reprove). Y-4 to Y-8 need epistemic-types and are not ported.
+  Binding asynchronous runs to the choreography's traces is OPEN.
+* Four helpers in `KCut.idr` and `quietAt` in `KCutAsync.idr` are now
+  `public export` so the next module can use them; no statement changed.
 ==== L10 verifier follows branches, returns and loop back-edges (2026-12-15)
 
 * Soundness fix (proposal 0008, T5a phase 0). The intra-function L7/L10

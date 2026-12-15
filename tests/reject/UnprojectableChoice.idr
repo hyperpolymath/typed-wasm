@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
 --
 -- MUST FAIL (tools/check-kernel-proofs.sh).  Mirrors choreographic-types
--- tests/reject/UnprojectableChoice.agda @ edb784a (K-7).
+-- tests/reject/UnprojectableChoice.agda @ f1ac4ad (K-7).
 --
 -- Party 2 is outside the choice 0 → 1, and the two branches project to
 -- different local types for it (recv at loss 2 vs recv at loss 1).  Plain
