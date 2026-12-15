@@ -218,7 +218,7 @@ L16-C (payload primitive/declared region ref), L16-D (exact
 the kernel — `+GradedChoreography g+` for any `+ResourceAlgebra g+`, with
 the K-CUT-LOSS obligation `+L16KCutLoss+` discharged by `+l16KCutLoss+` =
 `+KCut.kcutLoss+`, a port and re-proof of choreographic-types
-`+KCut.kcut-loss+` @ `+edb784a+` (K-1/K-2/K-3/K-5, and K-6 at Loss,
+`+KCut.kcut-loss+` @ `+f1ac4ad+` (K-1/K-2/K-3/K-5, and K-6 at Loss,
 MaxPlus, HWM: PROVEN in Idris2; correspondence ASSUMED; K-7 TESTED by
 `+tests/reject/{UnprojectableChoice,InconsistentCut}.idr+`; K-4 not
 re-checked here). Fragment: finite, binary choice, plain merge,
@@ -338,7 +338,7 @@ parametric in the grade kernel: graded `+Global+` / `+Local+` types,
 `+Cut+` / `+LCut+`, projection with plain merge, `+Consistent+`;
 `+projCut+`, `+gradeProj+`, `+cutProjectable+`, `+kcutLoss+`, the three
 instance discharges and the worked broker protocol (computed readings
-TESTED). Port of choreographic-types @ `+edb784a+`.
+TESTED). Port of choreographic-types @ `+f1ac4ad+`.
 
 |Proofs.idr |0 |0 |0 |In package. Attestation API hardened A7
 (2026-04-18): every L1-L10 attestation now requires a witness from its

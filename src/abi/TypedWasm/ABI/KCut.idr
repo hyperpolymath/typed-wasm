@@ -16,7 +16,7 @@
 --
 -- PROVENANCE.  Ported and re-proved from hyperpolymath/choreographic-types
 --   src/Choreographic/{Party,Global,Local,Projection,KCut,Instances}.agda
---   @ edb784a7d26c276c2abfa8399b773d346dbb101e
+--   @ f1ac4adea2c94a2f897c4a2ce20fdab494dcb1ed
 -- (fetched by scripts/fetch-siblings.sh), there parametric in
 -- resource-algebra's record, here in TypedWasm.ABI.ResourceAlgebra's
 -- interface.  Agda is the proof kernel; these Idris2 proofs are the ABI
