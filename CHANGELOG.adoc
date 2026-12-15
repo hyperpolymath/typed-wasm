@@ -9,6 +9,23 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== T5a plan, and an L10 soundness hole in the Rust verifier (2026-12-15)
+
+* New `docs/proposals/0008-t5a-verifier-refinement-plan.adoc` (`[draft]`):
+  the plan to verify `crates/typed-wasm-verify` with Creusot (Pearlite
+  contracts) and Verus under PROOF-POLICY §1.2. It lists seven obligations
+  (O1–O7, all OPEN) with entrypoint, verifiers, specification, assumptions
+  and trust boundary, and six phases with owner decisions.
+* Finding: the verifier's L10 walk accepts valid modules whose `Linear`
+  parameter is never read (skipped by `br`, or after `return`) or is read
+  on every iteration of a `loop`. Reproduced with a probe, not committed.
+  The plan's phase 0 fixes it before any proof; the fix is a separate PR.
+* Finding: `VerifierSpec.idr` (intent-token uniqueness) does not state
+  what the verifier decides (per-parameter kinds, per-path counts), so
+  T5a cannot be stated against it as it stands.
+* `PROOF-NEEDS.adoc`, the `VerifierSpec.idr` row of `LEVEL-STATUS.adoc`
+  and the proposals index record both.
+
 ==== Proposal 0007: name the argument of `tokenOf` (2026-11-16)
 
 * The sketch in `docs/proposals/0007-affine-grade-mode-record-borrow-axis.adoc`
