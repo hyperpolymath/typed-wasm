@@ -479,6 +479,10 @@ mirrored from cross_compat row 1), and four discrimination proofs
 `+notSourceAcceptsBadDoubleConsume+` ruling out BOTH ctors,
 `+notSpecAcceptsBadDoubleProduce+`) showing L10 has teeth and the
 differential escape hatch cannot smuggle a bad module past the verifier.
+*T5a (2026-12-15, proposal 0008):* the Rust verifier does not decide this
+spec's predicate (intent tokens here, per-parameter path counts in Rust),
+and its L10 walk accepts a `+Linear+` read skipped by `+br+` or `+return+`,
+or repeated in a `+loop+`. The Creusot/Pearlite and Verus plan is OPEN.
 |===
 
 === Post-codegen verifier (Rust)
