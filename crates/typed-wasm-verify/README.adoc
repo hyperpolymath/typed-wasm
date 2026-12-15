@@ -12,7 +12,11 @@ section, this crate:
 . *Intra-function check* — walks every function body and computes
 per-path `+(min_uses, max_uses)+` for each parameter. Linear params must
 be `+(1, 1)+` on every path; ExclBorrow params must have
-`+max_uses ≤ 1+`.
+`+max_uses ≤ 1+`. Paths follow `+br+`, `+br_if+`, `+br_table+`, `+return+`
+and `+unreachable+`, and a use that a loop back-edge can repeat counts as
+unbounded. Exceptions, `+try+`, typed-reference branches and stack
+switching are not modelled: a body using them fails every Linear and
+ExclBorrow parameter.
 . *Cross-module check* — given a callee’s exported ownership interface
 plus a caller module that imports those functions, verifies that
 Linear-param imports are invoked exactly once per execution path.
