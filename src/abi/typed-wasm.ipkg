@@ -34,6 +34,8 @@ modules = TypedWasm.ABI.Region
         , TypedWasm.ABI.ResourceAlgebra.Separation
         -- L13 occupancy (PWL-01 step 3): R-1..R-5 ported from occupancy-types @ af95728 (pin ead4478)
         , TypedWasm.ABI.Occupancy
+        -- L13 occupancy bound to memory.grow (typed-wasm's own, page level)
+        , TypedWasm.ABI.OccupancyGrow
         , TypedWasm.ABI.Echo
         , TypedWasm.ABI.Tropical
         , TypedWasm.ABI.Epistemic

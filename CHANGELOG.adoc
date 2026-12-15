@@ -9,6 +9,28 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== L13 occupancy bound to `memory.grow` (2026-12-15)
+
+* New module `OccupancyGrow.idr` (typed-wasm's own, not ported). A
+  `memory.grow` by `d` pages is the HWM phase `held d` (peak and drift `d`:
+  WebAssembly gives no page back), and a memory's page run is its initial
+  allocation followed by its grows. `GrowsAllowed` is the limit check: the
+  declared maximum, capped at the 65536-page limit of a 32-bit memory.
+* PROVEN in Idris2: a page run grades to its final page count
+  (`growsGrade`, `pageRunGrade`); it reclaims nothing, so an L13 boundary
+  after a grow-only run frees no pages (`pageRunReclaimsNothing`,
+  `boundaryFreesNoPages`); and for a declared maximum within the cap, the run
+  satisfies `WithinMaximum` iff every grow passes the limit check
+  (`growsSound`, `growsComplete`).
+* New rejects `tests/reject/GrowPastMaximum.idr` (a grow past the maximum)
+  and `tests/reject/PagesReclaimed.idr` (a page run claimed to free a page),
+  each refused at its `invalid` declaration.
+* Still OPEN: no checker emits these grades, nothing links an emitted
+  module's grow instructions to a page run, and reclamation below the page
+  level. A host may fail any grow the limit allows; only the limit check is
+  modelled. `LEVEL-STATUS.adoc`, `PROOF-NEEDS.adoc` and the `Occupancy.idr`
+  header say so.
+
 ==== Proposal 0007: name the argument of `tokenOf` (2026-11-16)
 
 * The sketch in `docs/proposals/0007-affine-grade-mode-record-borrow-axis.adoc`

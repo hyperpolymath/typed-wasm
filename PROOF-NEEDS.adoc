@@ -31,9 +31,10 @@ summary no longer describes the tree.
   `tests/reject/*.idr` refused at its `invalid` declaration with its
   expected message, the transcription table, negative controls) and
   `tests/proof/regression.mjs --strict`.
-* *Open, as recorded:* the L13 binding is not linked to `memory.grow`;
-  the T4 layout lemma and the T5a/T5b verifier tie-backs are as the
-  2026-06-16 banner left them (not rechecked in this pass).
+* *Open, as recorded:* the L13 binding is linked to `memory.grow`
+  only at the page level (`OccupancyGrow.idr`, 2026-12-15); no checker
+  emits it, and reclamation below the page level is open. The T4 layout
+  lemma and the T5a/T5b verifier tie-backs are as the 2026-06-16 banner left them (not rechecked in this pass).
 ____
 
 === The one-line honest summary

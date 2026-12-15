@@ -27,12 +27,13 @@
 -- -> noReclaim / reclaimed (R-4); Witness -> witness* (R-5); the R-6 rejects
 -- are tests/reject/{CostIsOccupancy,DriftIsPeak}.idr.
 --
--- WHAT IS OPEN (NOT PROVED).  That the HWM unit is a WebAssembly page of
--- the private memory, that a module's run is the sequence of its phases, and
--- that a declared L13 boundary is where the run is cut: no operational
--- semantics links the grade to `memory.grow` or to actual frees, and no
--- surface checker emits these grades.  `striated` regions are surface syntax
--- only (no ABI type), so their occupancy is OPEN.
+-- WHAT IS OPEN (NOT PROVED).  OccupancyGrow.idr binds the grade to
+-- `memory.grow` at the page level (a page run fits WithinMaximum iff every
+-- grow passes the limit check; a page run reclaims nothing).  Still OPEN:
+-- that a module's run is the sequence of its phases and a declared L13
+-- boundary is where the run is cut, any link to frees below the page level,
+-- and any surface checker that emits these grades.  `striated` regions are
+-- surface syntax only (no ABI type), so their occupancy is OPEN.
 --
 -- NO believe_me, NO postulate, NO assert_total.  %default total.
 
