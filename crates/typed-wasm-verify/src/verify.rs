@@ -594,6 +594,247 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
+    // Branches, returns and loop repetition (T5a phase 0, proposal 0008)
+    // ------------------------------------------------------------------
+    //
+    // Before phase 0 the walk split paths only at if/else: it counted
+    // every `local.get` it met as one use on every path, ignored `br`,
+    // `br_if`, `br_table`, `return` and `unreachable`, and counted a loop
+    // body once however often it could run. Each test below is a valid
+    // module that the old walk accepted wrongly, or a control showing the
+    // fix keeps what was valid.
+
+    /// Verify a 2-param function whose param 0 is Linear and param 1
+    /// Unrestricted; return the ownership errors (empty when accepted).
+    fn linear_errors(body: &[Instruction<'_>]) -> Vec<OwnershipError> {
+        let wasm = module_with_body(
+            2,
+            body,
+            Some(vec![OwnershipKind::Linear, OwnershipKind::Unrestricted]),
+        );
+        assert!(
+            wasmparser::Validator::new().validate_all(&wasm).is_ok(),
+            "fixture must be valid wasm"
+        );
+        match verify_from_module(&wasm) {
+            Ok(()) => Vec::new(),
+            Err(VerifyError::Ownership(errs)) => errs,
+            Err(other) => panic!("unexpected verifier error: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn range_use_skipped_by_br_is_zero() {
+        // block { br 0; lg0 } — the use never runs.
+        let body = [
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::Br(0),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ];
+        assert_eq!(range_in(&body, 0), (0, 0));
+    }
+
+    #[test]
+    fn range_use_after_return_is_zero() {
+        let body = [
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+        ];
+        assert_eq!(range_in(&body, 0), (0, 0));
+    }
+
+    #[test]
+    fn range_use_skipped_by_br_if_is_zero_or_one() {
+        // block { lg1; br_if 0; lg0 } — one path leaves before the use.
+        let body = [
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ];
+        assert_eq!(range_in(&body, 0), (0, 1));
+    }
+
+    #[test]
+    fn range_use_skipped_by_br_table_is_zero_or_one() {
+        // block { block { lg1; br_table [0] 1 } lg0 } — the default
+        // target (depth 1) leaves past the use.
+        let body = [
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(1),
+            Instruction::BrTable(std::borrow::Cow::Borrowed(&[0]), 1),
+            Instruction::End,
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ];
+        assert_eq!(range_in(&body, 0), (0, 1));
+    }
+
+    #[test]
+    fn range_use_before_loop_back_edge_is_unbounded() {
+        // loop { lg0; lg1; br_if 0 } — the use can repeat.
+        let body = [
+            Instruction::Loop(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ];
+        assert_eq!(range_in(&body, 0), (1, u32::MAX));
+    }
+
+    #[test]
+    fn range_use_after_loop_back_edge_is_once() {
+        // loop { lg1; br_if 0; lg0 } — iterations that go back read
+        // nothing; the last one reads once. Must stay (1, 1).
+        let body = [
+            Instruction::Loop(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ];
+        assert_eq!(range_in(&body, 0), (1, 1));
+    }
+
+    #[test]
+    fn range_use_after_unreachable_is_zero() {
+        let body = [
+            Instruction::Unreachable,
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+        ];
+        assert_eq!(range_in(&body, 0), (0, 0));
+    }
+
+    #[test]
+    fn linear_read_in_repeating_loop_is_rejected() {
+        // Probe A of proposal 0008.
+        let errs = linear_errors(&[
+            Instruction::Loop(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ]);
+        assert!(
+            errs.iter()
+                .any(|e| matches!(e, OwnershipError::LinearUsedMultiple { param_idx: 0, .. })),
+            "got {errs:?}"
+        );
+    }
+
+    #[test]
+    fn linear_read_skipped_by_br_is_rejected() {
+        // Probe B of proposal 0008.
+        let errs = linear_errors(&[
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::Br(0),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ]);
+        assert!(
+            matches!(errs.as_slice(), [OwnershipError::LinearNotUsed { param_idx: 0, .. }]),
+            "got {errs:?}"
+        );
+    }
+
+    #[test]
+    fn linear_read_after_return_is_rejected() {
+        // Probe C of proposal 0008.
+        let errs = linear_errors(&[
+            Instruction::I32Const(0),
+            Instruction::Return,
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+        ]);
+        assert!(
+            matches!(errs.as_slice(), [OwnershipError::LinearNotUsed { param_idx: 0, .. }]),
+            "got {errs:?}"
+        );
+    }
+
+    #[test]
+    fn linear_read_skipped_by_br_if_is_rejected() {
+        let errs = linear_errors(&[
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ]);
+        assert!(
+            matches!(
+                errs.as_slice(),
+                [OwnershipError::LinearDroppedOnSomePath { param_idx: 0, .. }]
+            ),
+            "got {errs:?}"
+        );
+    }
+
+    #[test]
+    fn linear_read_after_loop_back_edge_is_accepted() {
+        // Control: exactly once on every completing path.
+        let errs = linear_errors(&[
+            Instruction::Loop(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ]);
+        assert!(errs.is_empty(), "got {errs:?}");
+    }
+
+    #[test]
+    fn linear_read_then_early_return_is_accepted() {
+        // Control: block { lg0; lg1; br_if 0 } — the use precedes the
+        // branch, so every path reads once.
+        let errs = linear_errors(&[
+            Instruction::Block(wasm_encoder::BlockType::Empty),
+            Instruction::LocalGet(0),
+            Instruction::Drop,
+            Instruction::LocalGet(1),
+            Instruction::BrIf(0),
+            Instruction::End,
+            Instruction::I32Const(0),
+            Instruction::Return,
+        ]);
+        assert!(errs.is_empty(), "got {errs:?}");
+    }
+
+    // ------------------------------------------------------------------
     // verify_from_module — end-to-end
     // ------------------------------------------------------------------
 
