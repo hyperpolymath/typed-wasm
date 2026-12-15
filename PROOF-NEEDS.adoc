@@ -27,6 +27,12 @@ summary no longer describes the tree.
   front-end (#281). The re-proofs are PROVEN in Idris2; their
   correspondence to the Agda sources is ASSUMED (port-and-reprove), and the
   kernel's operation tables are TESTED against Agda by `refl`.
+* *Asynchrony (2026-12-15):* choreographic-types Y-1..Y-3 and Y-9..Y-13
+  @ `f1ac4ad` are ported in `KCutAsync.idr` and `KCutAsyncQueue.idr`
+  (PROVEN in Idris2, correspondence ASSUMED); Y-14 is TESTED by two
+  rejects. Y-4..Y-8 (asynchronous knowledge) need epistemic-types and are
+  OPEN here. Y-13 is a limit: only prefix cuts are covered. Binding
+  asynchronous runs to the choreography's traces is OPEN.
 * *Gate:* `tools/check-kernel-proofs.sh` (build, every
   `tests/reject/*.idr` refused at its `invalid` declaration with its
   expected message, the transcription table, negative controls) and

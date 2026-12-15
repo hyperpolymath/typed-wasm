@@ -261,12 +261,16 @@ data Consistent : (p : Party) -> {gl : Global g} -> Cut gl -> Type where
 
 -- (A) Projection commutes with cutting (K-2).
 
+||| Exported for KCutAsync (Agda Async.agda imports it from KCut).
+public export
 projCutMsg : {s, r : Party} -> (rho : Role p s r) -> (x : g) -> (l : Local g) -> (c : LCut l) ->
              projMsg rho x (cutLocal l c) = cutLocal (projMsg rho x l) (cutprojMsg {x} rho c)
 projCutMsg (Sender _)     _ _ _ = Refl
 projCutMsg (Receiver _ _) _ _ _ = Refl
 projCutMsg (Outside _ _)  _ _ _ = Refl
 
+||| Exported for KCutAsync (Agda Async.agda imports it from KCut).
+public export
 projCutChoice : {s, r : Party} -> (rho : Role p s r) -> (x : g) -> (l, k : Local g) ->
                 (a : LCut l) -> (b : LCut k) ->
                 projChoice rho x (cutLocal l a) (cutLocal k b)
@@ -289,6 +293,8 @@ projCut p (Choice s r x l k) (ContChoice a b) =
 
 -- (B) The restricted global grade is the grade of the projection (K-3).
 
+||| Exported for KCutAsync (Agda Async.agda imports it from KCut).
+public export
 gradeProjMsg : ResourceAlgebra g => {s, r : Party} ->
                (rho : Role p s r) -> (x : g) -> {y : g} -> {l : Local g} ->
                y = lgrade l -> otimes (at rho x) y = lgrade (projMsg rho x l)
@@ -296,6 +302,8 @@ gradeProjMsg (Sender _)         x e = cong (otimes x) e
 gradeProjMsg (Receiver _ _)     x e = cong (otimes x) e
 gradeProjMsg (Outside _ _) {y}  _ e = trans (seqUnitL y) e
 
+||| Exported for KCutAsync (Agda Async.agda imports it from KCut).
+public export
 gradeProjChoice : ResourceAlgebra g => {p, s, r : Party} ->
                   (rho : Role p s r) -> (x : g) -> {y1, y2 : g} -> {l, k : Global g} ->
                   y1 = lgrade (proj p l) -> y2 = lgrade (proj p k) ->

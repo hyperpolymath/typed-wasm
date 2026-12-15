@@ -210,7 +210,7 @@ front-end checks L15-A, L15-B and L15-C (per call site, top-level
 module); 007 lowering DONE (task #9). Isolated-module bodies and
 cross-module calls are not checked (proposal 0004).*
 
-|16 |Agent choreography |Choreography.idr + KCut.idr |(future) |12 parser/Checker
+|16 |Agent choreography |Choreography.idr + KCut.idr + KCutAsync.idr + KCutAsyncQueue.idr |(future) |12 parser/Checker
 tests |*v1.5 — composition proof over L13+L14+L15 live; surface checker
 enforces L16-A (role targets exist), L16-B (message endpoints declared),
 L16-C (payload primitive/declared region ref), L16-D (exact
@@ -224,7 +224,17 @@ MaxPlus, HWM: PROVEN in Idris2; correspondence ASSUMED; K-7 TESTED by
 re-checked here). Fragment: finite, binary choice, plain merge,
 synchronous. That the graded protocol IS the choreography's
 `+messages+` / `+LegalTrace+` is OPEN (only `+PartiesDeclared+` is
-checked); asynchrony OPEN upstream.*
+checked). Asynchrony: choreographic-types Y-1..Y-3 and Y-9..Y-13 @
+`+f1ac4ad+` are ported — `+KCutAsync.akcutLoss+` (K-CUT-LOSS at
+asynchronous cuts, the sender paying at send and the receiver at receipt),
+and in `+KCutAsyncQueue+` FIFO on every channel, `+sent = received ++
+queue+`, empty queues are synchronous, and of three ways to charge an
+interaction in flight only the one in use (sender only) satisfies Y-2 (PROVEN in Idris2; correspondence ASSUMED); Y-14 TESTED by
+`+tests/reject/{FifoOvertake,ReceiveWithoutSend}.idr+`; Y-4..Y-8 need
+epistemic-types and are not ported. An asynchronous cut is a prefix of the
+global type, so two independent interactions cannot be cut out of order
+(Y-13: only prefix cuts are covered). Binding asynchronous runs to the
+choreography's traces is OPEN.*
 |===
 
 *[sfap]* = "`so far as possible`" — proofs are machine-checked in Idris2
@@ -339,6 +349,20 @@ parametric in the grade kernel: graded `+Global+` / `+Local+` types,
 `+projCut+`, `+gradeProj+`, `+cutProjectable+`, `+kcutLoss+`, the three
 instance discharges and the worked broker protocol (computed readings
 TESTED). Port of choreographic-types @ `+f1ac4ad+`.
+
+|KCutAsync.idr |0 |0 |0 |In package (2026-12-15). Asynchronous cuts
+(`+ACut+`: each interaction delivered or in flight), `+Causal+`,
+`+AConsistent+`, `+gradeAtA+`; Y-1 conservativity (`+embed+` /
+`+complete+`), Y-2 `+akcutLoss+` and its three instance discharges, Y-3
+`+flightInvisible+`. Port of choreographic-types `+Async.agda+` @
+`+f1ac4ad+`.
+
+|KCutAsyncQueue.idr |0 |0 |0 |In package (2026-12-15). Runs, channel logs
+and queues as data; Y-9 `+fifo+`, Y-10 `+channelSplit+`, Y-11
+`+settledNoQueue+` / `+noQueueSettled+` / `+noQueueView+` /
+`+noQueueGrade+`, Y-12 `+chargeInUse+` / `+atSendBreaks+` /
+`+atReceiptBreaks+`, Y-13 `+notACut+` / `+swappedWorld+`. Port of
+choreographic-types `+AsyncQueue.agda+` @ `+f1ac4ad+`.
 
 |Proofs.idr |0 |0 |0 |In package. Attestation API hardened A7
 (2026-04-18): every L1-L10 attestation now requires a witness from its
