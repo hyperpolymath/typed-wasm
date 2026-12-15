@@ -30,6 +30,18 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 * Thirteen new unit tests. The ten that reproduce the hole failed
   before the fix (51 passed, 10 failed) and pass after it; the three
   controls pass before and after. Workspace tests pass with all features.
+==== Echo loss variance V1–V4 ported, PENDING upstream merge (2026-12-15)
+
+* New `+src/abi/TypedWasm/ABI/EchoLossVariance.idr+` re-proves V1–V4 of
+  echo-types `+proofs/agda/EchoLossVariance.agda+` @ `+7193d33+` over the
+  kernel Loss grade: the modality `+D+`, the graded monad and its laws,
+  the V3 refutations with the boundary comonad, and V4 recovery. It adds
+  `+residueEta+` and `+residueJoin+`, which tie `+Tropical.ResidueMeasure+`
+  to `+mu+`.
+* The pin is on echo-types #393 and #394, which have not merged. Do not
+  merge this change until they have; then re-pin to the merge commit.
+* `+Echo.idr+` caveat 2 and its "what it defers" note point at the new
+  module, marked pending.
 
 ==== T5a plan, and an L10 soundness hole in the Rust verifier (2026-12-15)
 
