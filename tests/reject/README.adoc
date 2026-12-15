@@ -20,6 +20,8 @@ because then the control proves nothing.
 | `DriftIsPeak` | drift identified with peak: "a boundary never reclaims" (occupancy-types R-6)
 | `WorstCaseIsCheapest` | L11's MaxPlus worst case charging the cheaper branch
 | `InitialOverMaximum` | an L13 private memory certified by an empty run although its initial allocation is unbounded by its maximum
+| `GrowPastMaximum` | a `memory.grow` past the declared maximum passing the limit check (L13 bound to `memory.grow`)
+| `PagesReclaimed` | a grow-only page run claimed to free a page at a boundary; WebAssembly gives no page back
 | `UnprojectableChoice` | K-CUT-LOSS without the Projectable side-condition (choreographic-types K-7)
 | `InconsistentCut` | K-CUT-LOSS without the Consistent side-condition (choreographic-types K-7)
 | `FifoOvertake` | an asynchronous cut where a second message on a channel was received while the first is still in flight, accepted as causal (choreographic-types Y-14)
