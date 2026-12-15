@@ -234,6 +234,8 @@ silent (§1.2).
 
 === Phase 0 — close the hole (before any proof)
 
+Decided 2026-12-15 by the owner: design (a). The fix is typed-wasm#302.
+
 Fix `count_op_range` so that it counts executions, not syntactic occurrences,
 for the structured control flow WebAssembly allows. Two designs:
 
@@ -296,8 +298,8 @@ phase-1 negative control must be refused.
 
 == 7. Decisions for the owner
 
-. *Phase 0 design*: (a), path-sensitive counting with branch targets (the
-  elegant default), or (b), conservative rejection.
+. *Phase 0 design*: decided 2026-12-15 by the owner: (a), path-sensitive
+  counting with branch targets. Implemented in typed-wasm#302.
 . *Toolchain route*: Guix manifest, the repo's container, or a recorded
   deviation.
 . *Verus scope*: O1–O3 and O5 as proposed, or every obligation.
