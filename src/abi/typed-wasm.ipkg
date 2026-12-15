@@ -22,6 +22,8 @@ modules = TypedWasm.ABI.Region
         -- K-CUT-LOSS (PWL-01 step 4): ported from choreographic-types @ edb784a
         , TypedWasm.ABI.KCut
         , TypedWasm.ABI.Choreography
+        -- L16: the graded protocol is the choreography's own (typed-wasm's own)
+        , TypedWasm.ABI.ChoreographyBinding
         -- Grade kernel (PWL-01): transcribed from hyperpolymath/resource-algebra
         -- @ f0818f2; the one definition of min-plus (Loss), of max-plus
         -- (MaxPlus) and of min-max (MinMax) in the tree — tools/check-grade-kernel.sh.

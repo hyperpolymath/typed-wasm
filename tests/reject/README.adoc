@@ -22,6 +22,7 @@ because then the control proves nothing.
 | `InitialOverMaximum` | an L13 private memory certified by an empty run although its initial allocation is unbounded by its maximum
 | `UnprojectableChoice` | K-CUT-LOSS without the Projectable side-condition (choreographic-types K-7)
 | `InconsistentCut` | K-CUT-LOSS without the Consistent side-condition (choreographic-types K-7)
+| `MisroutedMessage` | an L16 protocol step from party 1 to party 0 carried by the message declared from role a (party 0) to role b (party 1)
 | `SkippedLevel` | a certificate chain that jumps from level 1 to level 3, skipping level 2
 | `ClaimWithoutWitness` | a witness certificate claiming level 7 with no attestations, on the strength of its highest-level field alone
 | `AccessAtWrongType` | a certificate about one access whose L3 lets it read the I32 field "x" at F64

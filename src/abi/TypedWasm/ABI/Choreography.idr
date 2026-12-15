@@ -255,10 +255,11 @@ traceSoundness c tr legal =
 -- ASSUMED; see KCut.idr).  Fragment: finite messages and binary choice,
 -- plain merge, synchronous.
 --
--- OPEN (not proved): that the graded protocol is the choreography's own
--- (its messages are the declared `messages`, its runs the `LegalTrace`s).
--- `PartiesDeclared` only checks that every party index names a declared
--- role.  Asynchrony (queues) is OPEN upstream.
+-- That the graded protocol is the choreography's own (its messages are the
+-- declared `messages`, its runs the `LegalTrace`s) is proved in
+-- ChoreographyBinding.idr for a protocol that `Realises` the choreography.
+-- `PartiesDeclared` below only checks that every party index names a
+-- declared role; `Realises` implies it.  Asynchrony (queues) is OPEN upstream.
 
 ||| Every party index in a protocol is below `n` (here: names a declared role).
 public export

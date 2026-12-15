@@ -9,6 +9,26 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== L16: the graded protocol is the choreography's own (2026-12-15)
+
+* New module `ChoreographyBinding.idr` (typed-wasm's own, not ported).
+  Party i is the i-th declared role (`RoleAt`). A protocol `Realises` a
+  choreography when every message step, and each branch of every binary
+  choice, is carried by a declared message between the step's parties
+  (`StepDeclared`). `RunTrace` is the trace of declared messages a run sends.
+* PROVEN in Idris2: every run of a realising protocol is a `LegalTrace`
+  (`runsLegal`), and every realising protocol has a run (`someRun`), so
+  this is not vacuous. Realising implies `PartiesDeclared`
+  (`realisesDeclared`), so it subsumes the existing check; `realisedGraded`
+  builds the `GradedChoreography`, and `realisedSoundness` gives L13–L15
+  role-wise along every run. K-CUT-LOSS holds by `l16KCutLoss`, unchanged.
+* New reject `tests/reject/MisroutedMessage.idr`: a step from party 1 to
+  party 0 carried by the message declared from party 0 to party 1, refused
+  at its `invalid` declaration. `PartiesDeclared` alone accepts that step.
+* Still OPEN: no checker emits `Realises`; payload types are not related to
+  grades; asynchrony is OPEN upstream; KCut.idr's correspondence to
+  choreographic-types stays ASSUMED.
+
 ==== Proposal 0007: name the argument of `tokenOf` (2026-11-16)
 
 * The sketch in `docs/proposals/0007-affine-grade-mode-record-borrow-axis.adoc`
